@@ -316,6 +316,7 @@ impl PayloadAttributesBuilder<TempoPayloadAttributes, TempoHeader>
             Address::ZERO,
             timestamp_millis,
             Default::default(),
+            None,
             Vec::new,
         )
     }

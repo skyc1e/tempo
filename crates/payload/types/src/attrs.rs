@@ -5,7 +5,7 @@ use reth_ethereum_engine_primitives::EthPayloadAttributes;
 use reth_node_api::PayloadAttributes;
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, atomic, atomic::Ordering};
-use tempo_primitives::RecoveredSubBlock;
+use tempo_primitives::{RecoveredSubBlock, TempoConsensusContext};
 
 /// A handle for a payload interrupt flag.
 ///
@@ -50,6 +50,8 @@ pub struct TempoPayloadAttributes {
     /// This is empty when no DKG data is available (e.g., when the DKG manager
     /// hasn't produced ceremony outcomes yet, or when DKG operations fail).
     extra_data: Bytes,
+    /// Consensus view for this block
+    consensus_context: Option<TempoConsensusContext>,
     /// Subblocks closure.
     #[debug(skip)]
     #[serde(skip, default = "default_subblocks")]
@@ -68,6 +70,7 @@ impl TempoPayloadAttributes {
         suggested_fee_recipient: Address,
         timestamp_millis: u64,
         extra_data: Bytes,
+        consensus_context: Option<TempoConsensusContext>,
         subblocks: impl Fn() -> Vec<RecoveredSubBlock> + Send + Sync + 'static,
     ) -> Self {
         let (seconds, millis) = (timestamp_millis / 1000, timestamp_millis % 1000);
@@ -82,6 +85,7 @@ impl TempoPayloadAttributes {
             interrupt: InterruptHandle::default(),
             timestamp_millis_part: millis,
             extra_data,
+            consensus_context,
             subblocks: Arc::new(subblocks),
         }
     }
@@ -115,6 +119,11 @@ impl TempoPayloadAttributes {
             .saturating_add(self.timestamp_millis_part)
     }
 
+    /// Returns the consensus context
+    pub fn consensus_context(&self) -> Option<TempoConsensusContext> {
+        self.consensus_context
+    }
+
     /// Returns the subblocks.
     pub fn subblocks(&self) -> Vec<RecoveredSubBlock> {
         (self.subblocks)()
@@ -131,6 +140,7 @@ impl From<EthPayloadAttributes> for TempoPayloadAttributes {
             interrupt: InterruptHandle::default(),
             timestamp_millis_part: 0,
             extra_data: Bytes::default(),
+            consensus_context: None,
             subblocks: Arc::new(Vec::new),
         }
     }
@@ -188,7 +198,7 @@ mod tests {
 
     impl TestExt for TempoPayloadAttributes {
         fn random() -> Self {
-            Self::new(Address::random(), 1000, Bytes::default(), Vec::new)
+            Self::new(Address::random(), 1000, Bytes::default(), None, Vec::new)
         }
 
         fn with_timestamp(mut self, millis: u64) -> Self {
@@ -241,8 +251,13 @@ mod tests {
         let timestamp_millis = 1500; // 1s + 500ms
 
         // With extra_data
-        let attrs =
-            TempoPayloadAttributes::new(recipient, timestamp_millis, extra_data.clone(), Vec::new);
+        let attrs = TempoPayloadAttributes::new(
+            recipient,
+            timestamp_millis,
+            extra_data.clone(),
+            None,
+            Vec::new,
+        );
         assert_eq!(attrs.extra_data(), &extra_data);
         assert_eq!(attrs.suggested_fee_recipient, recipient);
         assert_eq!(
@@ -262,6 +277,7 @@ mod tests {
             recipient,
             timestamp_millis + 500, // 1.5 seconds + 500ms
             Bytes::default(),
+            None,
             Vec::new,
         );
         assert_eq!(attrs2.extra_data(), &Bytes::default());

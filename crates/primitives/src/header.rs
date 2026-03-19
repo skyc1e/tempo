@@ -1,17 +1,34 @@
 use alloy_consensus::{BlockHeader, Header, Sealable};
 use alloy_primitives::{Address, B64, B256, BlockNumber, Bloom, Bytes, U256, keccak256};
-use alloy_rlp::{RlpDecodable, RlpEncodable};
+use alloy_rlp::{Decodable, Encodable, RlpDecodable, RlpEncodable};
 
-/// Tempo block header.
-///
-/// Encoded as `rlp([general_gas_limit, shared_gas_limit, timestamp_millis_part, inner])` meaning that any new
-/// fields added to the inner header will only affect the first list element.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Default, RlpEncodable, RlpDecodable)]
+/// Consensus context metadata for a Tempo block.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Hash, Default, RlpEncodable, RlpDecodable)]
 #[cfg_attr(feature = "reth-codec", derive(reth_codecs::Compact))]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 #[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
 #[cfg_attr(any(test, feature = "arbitrary"), derive(arbitrary::Arbitrary))]
 #[cfg_attr(test, reth_codecs::add_arbitrary_tests(compact, rlp))]
+pub struct TempoConsensusContext {
+    pub epoch: u64,
+    pub view: u64,
+    pub leader: B256,
+    pub parent_view: u64,
+}
+
+/// Tempo block header.
+///
+/// RLP-encoded as `[general_gas_limit, shared_gas_limit, timestamp_millis_part, inner,
+/// consensus_context?]`. The `consensus_context` is trailing and omitted for pre-fork blocks.
+///
+/// RLP is implemented manually because `consensus_context` must be trailing (optional) while
+/// `inner: Header` must be the last field for `reth_codecs::Compact`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
+#[cfg_attr(feature = "reth-codec", derive(reth_codecs::Compact))]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "camelCase"))]
+#[cfg_attr(any(test, feature = "arbitrary"), derive(arbitrary::Arbitrary))]
+#[cfg_attr(test, reth_codecs::add_arbitrary_tests(compact))]
 pub struct TempoHeader {
     /// Non-payment gas limit for the block.
     #[cfg_attr(
@@ -28,6 +45,13 @@ pub struct TempoHeader {
     #[cfg_attr(feature = "serde", serde(with = "alloy_serde::quantity"))]
     pub timestamp_millis_part: u64,
 
+    /// Consensus metadata for the block. `None` for pre-fork blocks.
+    #[cfg_attr(
+        feature = "serde",
+        serde(default, skip_serializing_if = "Option::is_none")
+    )]
+    pub consensus_context: Option<TempoConsensusContext>,
+
     /// Inner Ethereum [`Header`].
     #[cfg_attr(feature = "serde", serde(flatten))]
     pub inner: Header,
@@ -40,6 +64,55 @@ impl TempoHeader {
             .timestamp()
             .saturating_mul(1000)
             .saturating_add(self.timestamp_millis_part)
+    }
+}
+
+/// Private helper with RLP-compatible field order: `inner` before trailing `consensus_context`.
+/// `TempoHeader` keeps `consensus_context` before `inner` for `reth_codecs::Compact`.
+#[derive(RlpEncodable, RlpDecodable)]
+#[rlp(trailing)]
+struct TempoHeaderRlp {
+    general_gas_limit: u64,
+    shared_gas_limit: u64,
+    timestamp_millis_part: u64,
+    inner: Header,
+    consensus_context: Option<TempoConsensusContext>,
+}
+
+impl Encodable for TempoHeader {
+    fn encode(&self, out: &mut dyn alloy_primitives::bytes::BufMut) {
+        TempoHeaderRlp {
+            general_gas_limit: self.general_gas_limit,
+            shared_gas_limit: self.shared_gas_limit,
+            timestamp_millis_part: self.timestamp_millis_part,
+            inner: self.inner.clone(),
+            consensus_context: self.consensus_context,
+        }
+        .encode(out);
+    }
+
+    fn length(&self) -> usize {
+        TempoHeaderRlp {
+            general_gas_limit: self.general_gas_limit,
+            shared_gas_limit: self.shared_gas_limit,
+            timestamp_millis_part: self.timestamp_millis_part,
+            inner: self.inner.clone(),
+            consensus_context: self.consensus_context,
+        }
+        .length()
+    }
+}
+
+impl Decodable for TempoHeader {
+    fn decode(buf: &mut &[u8]) -> alloy_rlp::Result<Self> {
+        let rlp = TempoHeaderRlp::decode(buf)?;
+        Ok(Self {
+            general_gas_limit: rlp.general_gas_limit,
+            shared_gas_limit: rlp.shared_gas_limit,
+            timestamp_millis_part: rlp.timestamp_millis_part,
+            consensus_context: rlp.consensus_context,
+            inner: rlp.inner,
+        })
     }
 }
 

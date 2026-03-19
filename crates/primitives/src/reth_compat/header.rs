@@ -8,11 +8,15 @@ impl reth_primitives_traits::InMemorySize for TempoHeader {
             general_gas_limit,
             timestamp_millis_part,
             shared_gas_limit,
+            consensus_context,
         } = self;
         inner.size()
             + general_gas_limit.size()
             + timestamp_millis_part.size()
             + shared_gas_limit.size()
+            + consensus_context.as_ref().map_or(0, |ctx| {
+                ctx.epoch.size() + ctx.view.size() + ctx.leader.size() + ctx.parent_view.size()
+            })
     }
 }
 
