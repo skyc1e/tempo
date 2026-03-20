@@ -120,81 +120,78 @@ tempo-telemetry-util = { path = "crates/telemetry-util", default-features = fals
 tempo-transaction-pool = { path = "crates/transaction-pool", default-features = false }
 tempo-validator-config = { path = "crates/validator-config", default-features = false }
 
-reth-basic-payload-builder = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-chainspec = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0", default-features = false }
-reth-cli = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-cli-commands = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-cli-runner = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-cli-util = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-codecs = { version = "0.1.0", default-features = false }
-reth-consensus = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-consensus-common = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-db = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-db-api = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-e2e-test-utils = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-engine-local = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-engine-tree = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-errors = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-eth-wire-types = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-etl = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-ethereum = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-ethereum-cli = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-ethereum-consensus = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-ethereum-engine-primitives = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-ethereum-primitives = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0", default-features = false }
-reth-execution-types = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-evm = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-evm-ethereum = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-metrics = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-network-peers = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0", default-features = false }
-reth-node-api = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-node-builder = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-node-core = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-node-ethereum = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-node-metrics = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-payload-builder = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-payload-primitives = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-primitives-traits = { version = "0.1.0", default-features = false }
-reth-provider = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-rpc = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-rpc-builder = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-rpc-convert = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-rpc-eth-api = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-rpc-eth-types = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-rpc-server-types = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-storage-api = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-tracing = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-transaction-pool = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-trie = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-trie-common = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
-reth-trie-db = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0" }
+reth-basic-payload-builder = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-chainspec = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e", default-features = false }
+reth-cli = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-cli-commands = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-cli-runner = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-cli-util = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-codecs = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-consensus = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-consensus-common = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-db = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-db-api = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-e2e-test-utils = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-engine-local = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-engine-tree = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-errors = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-eth-wire-types = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-ethereum = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-ethereum-cli = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-ethereum-consensus = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-ethereum-engine-primitives = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-ethereum-primitives = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e", default-features = false }
+reth-execution-types = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-evm = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-evm-ethereum = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-metrics = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-network-peers = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e", default-features = false }
+reth-node-api = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-node-builder = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-node-core = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-node-ethereum = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-node-metrics = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-payload-builder = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-payload-primitives = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-primitives-traits = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e", default-features = false }
+reth-provider = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-rpc = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-rpc-builder = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-rpc-convert = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-rpc-eth-api = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-rpc-eth-types = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-rpc-server-types = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-storage-api = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-tracing = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-transaction-pool = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
+reth-trie-common = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e" }
 
-reth-revm = { git = "https://github.com/paradigmxyz/reth", rev = "7f4a9a0", features = [
+reth-revm = { git = "https://github.com/paradigmxyz/reth", rev = "ff2f857e", features = [
   "std",
   "optional-checks",
 ] }
 revm = { version = "36.0.0", features = ["optional_fee_charge"], default-features = false }
 
-alloy = { version = "1.8.2", default-features = false }
-alloy-consensus = { version = "1.8.2", default-features = false }
-alloy-contract = { version = "1.8.2", default-features = false }
-alloy-eips = { version = "1.8.2", default-features = false }
+alloy = { version = "1.6.1", default-features = false }
+alloy-consensus = { version = "1.6.1", default-features = false }
+alloy-contract = { version = "1.6.1", default-features = false }
+alloy-eips = { version = "1.6.1", default-features = false }
 alloy-evm = { version = "0.29.2", default-features = false }
 revm-inspectors = "0.36.1"
-alloy-genesis = { version = "1.8.2", default-features = false }
+alloy-genesis = { version = "1.6.1", default-features = false }
 alloy-hardforks = "0.4.7"
-alloy-network = { version = "1.8.2", default-features = false }
+alloy-network = { version = "1.6.1", default-features = false }
 alloy-primitives = { version = "1.5.7", default-features = false }
-alloy-provider = { version = "1.8.2", default-features = false }
+alloy-provider = { version = "1.6.1", default-features = false }
 alloy-rlp = { version = "0.3.13", default-features = false }
-alloy-rpc-types-engine = "1.8.2"
-alloy-rpc-types-eth = { version = "1.8.2" }
-alloy-serde = { version = "1.8.2", default-features = false }
-alloy-signer = "1.8.2"
-alloy-signer-local = "1.8.2"
+alloy-rpc-types-engine = "1.6.1"
+alloy-rpc-types-eth = { version = "1.6.1" }
+alloy-serde = { version = "1.6.1", default-features = false }
+alloy-signer = "1.6.1"
+alloy-signer-local = "1.6.1"
 coins-bip32 = "0.12"
 alloy-sol-types = { version = "1.5.7", default-features = false }
-alloy-transport = "1.8.2"
+alloy-transport = "1.6.1"
 
 commonware-broadcast = "2026.3.0"
 commonware-codec = "2026.3.0"
@@ -346,6 +343,35 @@ vergen-git2 = "9.1.0"
 # reth-trie-sparse-parallel = { path = "../reth/crates/trie/sparse-parallel" }
 
 [patch.crates-io]
+revm = { path = "../revm/crates/revm" }
+revm-bytecode = { path = "../revm/crates/bytecode" }
+revm-context = { path = "../revm/crates/context" }
+revm-context-interface = { path = "../revm/crates/context/interface" }
+revm-database = { path = "../revm/crates/database" }
+revm-database-interface = { path = "../revm/crates/database/interface" }
+revm-handler = { path = "../revm/crates/handler" }
+revm-inspector = { path = "../revm/crates/inspector" }
+revm-interpreter = { path = "../revm/crates/interpreter" }
+revm-precompile = { path = "../revm/crates/precompile" }
+revm-primitives = { path = "../revm/crates/primitives" }
+revm-state = { path = "../revm/crates/state" }
+alloy-evm = { git = "https://github.com/alloy-rs/evm", rev = "a8da352a" }
+revm-inspectors = { git = "https://github.com/paradigmxyz/revm-inspectors", rev = "50676ae7" }
+
+[patch."https://github.com/bluealloy/revm.git"]
+revm = { path = "../revm/crates/revm" }
+revm-bytecode = { path = "../revm/crates/bytecode" }
+revm-context = { path = "../revm/crates/context" }
+revm-context-interface = { path = "../revm/crates/context/interface" }
+revm-database = { path = "../revm/crates/database" }
+revm-database-interface = { path = "../revm/crates/database/interface" }
+revm-handler = { path = "../revm/crates/handler" }
+revm-inspector = { path = "../revm/crates/inspector" }
+revm-interpreter = { path = "../revm/crates/interpreter" }
+revm-precompile = { path = "../revm/crates/precompile" }
+revm-primitives = { path = "../revm/crates/primitives" }
+revm-state = { path = "../revm/crates/state" }
+
 # Commonware right after after PR #3298 was merged
 # commonware-broadcast = { git = "https://github.com/commonwarexyz/monorepo", rev = "240e0207ee10c3c37a42867ce4de97b581c06b32" }
 # commonware-codec = { git = "https://github.com/commonwarexyz/monorepo", rev = "240e0207ee10c3c37a42867ce4de97b581c06b32" }
