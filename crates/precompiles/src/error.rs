@@ -17,7 +17,7 @@ use alloy::{
 use revm::{
     context::journaled_state::JournalLoadErasedError,
     interpreter::gas::GasTracker,
-    precompile::{PrecompileError, PrecompileFailure, PrecompileOutput, PrecompileResult},
+    precompile::{PrecompileError, PrecompileOutput, PrecompileResult},
 };
 use tempo_contracts::precompiles::{
     AccountKeychainError, FeeManagerError, NonceError, RolesAuthError, StablecoinDEXError,

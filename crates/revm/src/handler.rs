@@ -433,7 +433,7 @@ where
                 }
 
                 // Include gas from all previous successful calls + failed call
-                let gas_spent_by_failed_call = frame_result.gas().spent();
+                let gas_spent_by_failed_call = frame_result.gas().total_gas_spent();
                 let total_gas_spent = (gas_limit - remaining_gas) + gas_spent_by_failed_call;
 
                 // Create new Gas with correct limit, because Gas does not have a set_limit method
@@ -451,7 +451,7 @@ where
             }
 
             // Call succeeded - accumulate gas usage and refunds
-            let gas_spent = frame_result.gas().spent();
+            let gas_spent = frame_result.gas().total_gas_spent();
             let gas_refunded = frame_result.gas().refunded();
 
             accumulated_gas_refund = accumulated_gas_refund.saturating_add(gas_refunded);
