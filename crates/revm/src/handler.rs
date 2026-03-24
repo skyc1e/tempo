@@ -2893,7 +2893,7 @@ mod tests {
         let final_gas = result.gas();
 
         assert_eq!(
-            final_gas.spent(),
+            final_gas.total_gas_spent(),
             INTRINSIC_GAS + SPENT.0 + SPENT.1,
             "Total spent should be intrinsic_gas + sum of all calls' spent values"
         );
