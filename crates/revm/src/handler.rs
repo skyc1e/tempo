@@ -569,7 +569,12 @@ where
         I: Inspector<TempoContext<DB>, EthInterpreter>,
     {
         let spec = *evm.ctx_ref().cfg().spec();
-        let adjusted_gas = adjusted_initial_gas(spec, evm.initial_gas, init_and_floor_gas);
+        let adjusted_gas = adjusted_initial_gas(
+            spec,
+            evm.initial_gas,
+            evm.initial_state_gas,
+            init_and_floor_gas,
+        );
 
         let tx = evm.tx();
 
@@ -3690,6 +3695,7 @@ mod tests {
             &aa_env,
             &gas_params,
             None::<std::iter::Empty<&AccessListItem>>,
+            TempoHardfork::T2,
         )
         .unwrap();
 
@@ -3727,6 +3733,7 @@ mod tests {
             &aa_env,
             &gas_params,
             None::<std::iter::Empty<&AccessListItem>>,
+            TempoHardfork::T2,
         )
         .unwrap();
 
@@ -3743,7 +3750,7 @@ mod tests {
         let mut cfg = CfgEnv::<TempoHardfork>::default();
         cfg.spec = TempoHardfork::T2;
         cfg.gas_params = tempo_gas_params(TempoHardfork::T2);
-        cfg.enable_state_gas = true;
+        cfg.enable_amsterdam_eip8037 = true;
 
         let initcode = Bytes::from(vec![0x60, 0x80]);
 
@@ -3780,14 +3787,14 @@ mod tests {
         );
     }
 
-    /// TIP-1016: When enable_state_gas is true, tx gas limit can exceed the cap
+    /// TIP-1016: When enable_amsterdam_eip8037 is true, tx gas limit can exceed the cap
     /// (upstream revm validation skips the cap check).
     #[test]
     fn test_state_gas_tx_gas_limit_above_cap_allowed() {
         let mut cfg = CfgEnv::<TempoHardfork>::default();
         cfg.spec = TempoHardfork::T2;
         cfg.gas_params = tempo_gas_params(TempoHardfork::T2);
-        cfg.enable_state_gas = true;
+        cfg.enable_amsterdam_eip8037 = true;
         cfg.tx_gas_limit_cap = Some(30_000_000);
 
         let calldata = Bytes::from(vec![1, 2, 3]);
@@ -3816,18 +3823,18 @@ mod tests {
         let result = handler.validate_env(&mut evm);
         assert!(
             result.is_ok(),
-            "With enable_state_gas=true, tx gas limit above cap should be allowed, got: {:?}",
+            "With enable_amsterdam_eip8037=true, tx gas limit above cap should be allowed, got: {:?}",
             result.err()
         );
     }
 
-    /// TIP-1016: When enable_state_gas is false (pre-T2), tx gas limit above cap is rejected.
+    /// TIP-1016: When enable_amsterdam_eip8037 is false (pre-T2), tx gas limit above cap is rejected.
     #[test]
     fn test_state_gas_tx_gas_limit_above_cap_rejected_pre_t2() {
         let mut cfg = CfgEnv::<TempoHardfork>::default();
         cfg.spec = TempoHardfork::T1;
         cfg.gas_params = tempo_gas_params(TempoHardfork::T1);
-        cfg.enable_state_gas = false;
+        cfg.enable_amsterdam_eip8037 = false;
         cfg.tx_gas_limit_cap = Some(30_000_000);
 
         let calldata = Bytes::from(vec![1, 2, 3]);
@@ -3856,13 +3863,13 @@ mod tests {
         let result = handler.validate_env(&mut evm);
         assert!(
             result.is_err(),
-            "With enable_state_gas=false, tx gas limit above cap should be rejected"
+            "With enable_amsterdam_eip8037=false, tx gas limit above cap should be rejected"
         );
     }
 
     /// TIP-1016: Pre-T2 behavior unchanged - initial_state_gas is still populated
     /// by upstream revm for CREATE txs (it's a property of gas_params, not gating).
-    /// But enable_state_gas=false means the reservoir won't be used.
+    /// But enable_amsterdam_eip8037=false means the reservoir won't be used.
     #[test]
     fn test_state_gas_backward_compat_t1_no_state_gas_enabled() {
         let mut cfg = CfgEnv::<TempoHardfork>::default();
@@ -3870,8 +3877,8 @@ mod tests {
         cfg.gas_params = tempo_gas_params(TempoHardfork::T1);
 
         assert!(
-            !cfg.enable_state_gas,
-            "Pre-T2 should NOT have enable_state_gas"
+            !cfg.enable_amsterdam_eip8037,
+            "Pre-T2 should NOT have enable_amsterdam_eip8037"
         );
 
         let calldata = Bytes::from(vec![1, 2, 3]);
@@ -3937,6 +3944,7 @@ mod tests {
             &aa_env,
             &gas_params,
             None::<std::iter::Empty<&AccessListItem>>,
+            TempoHardfork::T2,
         )
         .unwrap();
 
@@ -4010,6 +4018,7 @@ mod tests {
             &aa_env,
             &gas_params,
             None::<std::iter::Empty<&AccessListItem>>,
+            TempoHardfork::T2,
         )
         .unwrap();
 
@@ -4054,7 +4063,7 @@ mod tests {
         corrected_gas.set_state_gas_spent(accumulated_state_gas);
 
         assert_eq!(
-            corrected_gas.spent(),
+            corrected_gas.total_gas_spent(),
             total_gas_spent,
             "Flattened gas must have correct spent"
         );
@@ -4090,7 +4099,7 @@ mod tests {
         corrected_gas.set_state_gas_spent(accumulated_state_gas);
 
         assert_eq!(
-            corrected_gas.spent(),
+            corrected_gas.total_gas_spent(),
             total_gas_spent,
             "Failure path: flattened gas must have correct spent"
         );
@@ -4134,6 +4143,7 @@ mod tests {
             &aa_env,
             &gas_params,
             None::<std::iter::Empty<&AccessListItem>>,
+            TempoHardfork::T2,
         )
         .unwrap();
 
@@ -4175,7 +4185,7 @@ mod tests {
         let mut cfg = CfgEnv::<TempoHardfork>::default();
         cfg.spec = TempoHardfork::T2;
         cfg.gas_params = gas_params.clone();
-        cfg.enable_state_gas = true;
+        cfg.enable_amsterdam_eip8037 = true;
 
         let journal = Journal::new(CacheDB::new(EmptyDB::default()));
         let ctx = Context::mainnet()
@@ -4234,6 +4244,7 @@ mod tests {
             &aa_env,
             &gas_params,
             None::<std::iter::Empty<&AccessListItem>>,
+            TempoHardfork::T1,
         )
         .unwrap();
 
@@ -4249,7 +4260,7 @@ mod tests {
         let mut cfg = CfgEnv::<TempoHardfork>::default();
         cfg.spec = TempoHardfork::T2;
         cfg.gas_params = tempo_gas_params(TempoHardfork::T2);
-        cfg.enable_state_gas = true;
+        cfg.enable_amsterdam_eip8037 = true;
 
         let calldata = Bytes::from(vec![1, 2, 3]);
 

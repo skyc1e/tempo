@@ -36,6 +36,7 @@ alloy-consensus.workspace = true
 alloy-primitives.workspace = true
 
 derive_more.workspace = true
+rayon = { workspace = true, optional = true }
 thiserror.workspace = true
 tracing.workspace = true
 
@@ -46,4 +47,4 @@ reth-storage-api.workspace = true
 [features]
 default = ["rpc", "engine"]
 rpc = ["dep:reth-rpc-eth-api", "tempo-revm/rpc", "tempo-primitives/serde", "tempo-primitives/reth-codec"]
-engine = ["dep:tempo-payload-types"]
+engine = ["dep:tempo-payload-types", "dep:rayon"]

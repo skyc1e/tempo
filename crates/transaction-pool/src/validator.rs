@@ -1347,10 +1347,8 @@ mod tests {
     fn setup_validator_dev(
         transaction: &TempoPooledTransaction,
         tip_timestamp: u64,
-    ) -> TempoTransactionValidator<
-        MockEthProvider<tempo_primitives::TempoPrimitives, TempoChainSpec>,
-        TempoEvmConfig,
-    > {
+    ) -> TempoTransactionValidator<MockEthProvider<tempo_primitives::TempoPrimitives, TempoChainSpec>>
+    {
         let chain_spec = DEV.clone();
         let provider =
             MockEthProvider::<tempo_primitives::TempoPrimitives, reth_chainspec::ChainSpec>::new()
@@ -1392,7 +1390,7 @@ mod tests {
             ]),
         );
 
-        let evm_config = TempoEvmConfig::new_with_default_factory(chain_spec);
+        let evm_config = TempoEvmConfig::new(chain_spec);
         let inner = EthTransactionValidatorBuilder::new(provider.clone(), evm_config)
             .disable_balance_check()
             .with_custom_tx_type(TempoTxType::AA as u8)
