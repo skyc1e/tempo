@@ -22,51 +22,51 @@ impl TempoGasParams for GasParams {
     }
 }
 
-// TIP-1000 total gas costs (used by both T1 and T2)
+// TIP-1000 total gas costs (used by both T1 and T3)
 const SSTORE_SET_COST: u64 = 250_000;
 const CREATE_COST: u64 = 500_000;
 const NEW_ACCOUNT_COST: u64 = 250_000;
 const CODE_DEPOSIT_COST_T1: u64 = 1_000;
-const CODE_DEPOSIT_COST_T2: u64 = 2_500;
+const CODE_DEPOSIT_COST_T3: u64 = 2_500;
 const AUTH_ACCOUNT_CREATION_COST: u64 = 250_000;
 const EIP7702_PER_EMPTY_ACCOUNT_COST: u64 = 12_500;
 
-// T2 execution gas (computational overhead only)
-const T2_EXEC_GAS: u64 = 5_000;
-const T2_CODE_DEPOSIT_EXEC_GAS: u64 = 200;
+// T3 execution gas (computational overhead only)
+const T3_EXEC_GAS: u64 = 5_000;
+const T3_CODE_DEPOSIT_EXEC_GAS: u64 = 200;
 
 /// Tempo gas params override.
 #[inline]
 pub fn tempo_gas_params(spec: TempoHardfork) -> GasParams {
     let mut gas_params = GasParams::new_spec(spec.into());
     let mut overrides = vec![];
-    if spec.is_t2() {
+    if spec.is_t3() {
         // TIP-1016: Split storage creation costs into execution gas + state gas.
         // Execution gas (computational overhead) stays in regular params.
         // Storage creation gas (permanent storage burden) moves to state gas params.
         overrides.extend([
-            (GasId::sstore_set_without_load_cost(), T2_EXEC_GAS),
-            (GasId::sstore_set_state_gas(), SSTORE_SET_COST - T2_EXEC_GAS),
-            (GasId::tx_create_cost(), T2_EXEC_GAS),
-            (GasId::create(), T2_EXEC_GAS),
-            (GasId::create_state_gas(), CREATE_COST - T2_EXEC_GAS),
-            (GasId::new_account_cost(), T2_EXEC_GAS),
+            (GasId::sstore_set_without_load_cost(), T3_EXEC_GAS),
+            (GasId::sstore_set_state_gas(), SSTORE_SET_COST - T3_EXEC_GAS),
+            (GasId::tx_create_cost(), T3_EXEC_GAS),
+            (GasId::create(), T3_EXEC_GAS),
+            (GasId::create_state_gas(), CREATE_COST - T3_EXEC_GAS),
+            (GasId::new_account_cost(), T3_EXEC_GAS),
             (
                 GasId::new_account_state_gas(),
-                NEW_ACCOUNT_COST - T2_EXEC_GAS,
+                NEW_ACCOUNT_COST - T3_EXEC_GAS,
             ),
-            (GasId::new_account_cost_for_selfdestruct(), T2_EXEC_GAS),
-            (GasId::code_deposit_cost(), T2_CODE_DEPOSIT_EXEC_GAS),
+            (GasId::new_account_cost_for_selfdestruct(), T3_EXEC_GAS),
+            (GasId::code_deposit_cost(), T3_CODE_DEPOSIT_EXEC_GAS),
             (
                 GasId::code_deposit_state_gas(),
-                CODE_DEPOSIT_COST_T2 - T2_CODE_DEPOSIT_EXEC_GAS,
+                CODE_DEPOSIT_COST_T3 - T3_CODE_DEPOSIT_EXEC_GAS,
             ),
             (
                 GasId::tx_eip7702_per_empty_account_cost(),
                 EIP7702_PER_EMPTY_ACCOUNT_COST,
             ),
-            (GasId::new(255), T2_EXEC_GAS),
-            (GasId::new(254), AUTH_ACCOUNT_CREATION_COST - T2_EXEC_GAS),
+            (GasId::new(255), T3_EXEC_GAS),
+            (GasId::new(254), AUTH_ACCOUNT_CREATION_COST - T3_EXEC_GAS),
         ]);
     } else if spec.is_t1() {
         // TIP-1000: All storage creation costs in regular gas (no state gas split).
@@ -126,9 +126,9 @@ mod tests {
 
     #[test]
     fn test_t2_gas_params_splits_storage_costs() {
-        let gas_params = tempo_gas_params(TempoHardfork::T2);
+        let gas_params = tempo_gas_params(TempoHardfork::T3);
 
-        // T2 execution gas (computational overhead only)
+        // T3 execution gas (computational overhead only)
         assert_eq!(gas_params.get(GasId::sstore_set_without_load_cost()), 5_000);
         assert_eq!(gas_params.get(GasId::new_account_cost()), 5_000);
         assert_eq!(
@@ -139,7 +139,7 @@ mod tests {
         assert_eq!(gas_params.get(GasId::create()), 5_000);
         assert_eq!(gas_params.get(GasId::code_deposit_cost()), 200);
 
-        // T2 state gas (storage creation burden)
+        // T3 state gas (storage creation burden)
         assert_eq!(gas_params.get(GasId::sstore_set_state_gas()), 245_000);
         assert_eq!(gas_params.get(GasId::new_account_state_gas()), 245_000);
         assert_eq!(gas_params.get(GasId::create_state_gas()), 495_000);
@@ -153,7 +153,7 @@ mod tests {
     #[test]
     fn test_t2_total_gas_matches_t1() {
         let t1 = tempo_gas_params(TempoHardfork::T1);
-        let t2 = tempo_gas_params(TempoHardfork::T2);
+        let t2 = tempo_gas_params(TempoHardfork::T3);
 
         // SSTORE set: exec + state should equal T1 total
         assert_eq!(

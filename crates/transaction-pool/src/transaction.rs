@@ -51,7 +51,7 @@ pub struct TempoPooledTransaction {
     resolved_fee_token: OnceLock<Address>,
     /// Intrinsic state gas (TIP-1016 storage creation gas component).
     ///
-    /// Set during validation for T2+ transactions. The state gas portion does NOT count
+    /// Set during validation for T3+ transactions. The state gas portion does NOT count
     /// against protocol limits (block/transaction execution gas caps), only against
     /// the user's `gas_limit`.
     ///
@@ -236,21 +236,21 @@ impl TempoPooledTransaction {
 
     /// Sets the intrinsic state gas for this transaction (TIP-1016).
     ///
-    /// Called during validation for T2+ transactions. State gas is the storage creation
+    /// Called during validation for T3+ transactions. State gas is the storage creation
     /// gas component that does NOT count against protocol limits.
     pub fn set_intrinsic_state_gas(&self, state_gas: u64) {
         let _ = self.intrinsic_state_gas.set(state_gas);
     }
 
-    /// Returns the intrinsic state gas, or 0 if not set (pre-T2 or not yet validated).
+    /// Returns the intrinsic state gas, or 0 if not set (pre-T3 or not yet validated).
     pub fn intrinsic_state_gas(&self) -> u64 {
         self.intrinsic_state_gas.get().copied().unwrap_or(0)
     }
 
     /// Returns the execution gas limit (gas_limit minus state gas).
     ///
-    /// For T2+ this is the portion that counts against protocol limits.
-    /// For pre-T2, state gas is 0, so this equals `gas_limit()`.
+    /// For T3+ this is the portion that counts against protocol limits.
+    /// For pre-T3, state gas is 0, so this equals `gas_limit()`.
     pub fn execution_gas_limit(&self) -> u64 {
         self.gas_limit().saturating_sub(self.intrinsic_state_gas())
     }

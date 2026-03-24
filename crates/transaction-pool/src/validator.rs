@@ -523,13 +523,13 @@ where
             }
         }
 
-        // TIP-1016: Cache intrinsic state gas for T2+ transactions.
+        // TIP-1016: Cache intrinsic state gas for T3+ transactions.
         // init_and_floor_gas.initial_state_gas accumulates state gas from:
         // - calculate_aa_batch_intrinsic_gas (CREATE calls, auth list)
         // - nonce=0 new account creation (above)
         // - 2D nonce + CREATE caller account creation (above)
-        // For pre-T2, initial_state_gas is 0 (state gas GasIds are not overridden).
-        if spec.is_t2() {
+        // For pre-T3, initial_state_gas is 0 (state gas GasIds are not overridden).
+        if spec.is_t3() {
             transaction.set_intrinsic_state_gas(init_and_floor_gas.initial_state_gas);
         }
 
@@ -765,7 +765,7 @@ where
             }
         } else {
             // validate intrinsic gas with additional TIP-1000 and T1 checks.
-            // For T2+, this also computes/caches intrinsic state gas and validates that
+            // For T3+, this also computes/caches intrinsic state gas and validates that
             // gas_limit covers both execution gas and state gas.
             if let Err(err) = ensure_intrinsic_gas_tempo_tx(&transaction, spec) {
                 return TransactionValidationOutcome::Invalid(transaction, err);
@@ -1129,7 +1129,7 @@ where
 
 /// Ensures that gas limit of the transaction exceeds the intrinsic gas of the transaction.
 ///
-/// For T2+ transactions, also computes and caches the intrinsic state gas, and validates
+/// For T3+ transactions, also computes and caches the intrinsic state gas, and validates
 /// that gas_limit covers both execution gas and state gas.
 pub fn ensure_intrinsic_gas_tempo_tx(
     tx: &TempoPooledTransaction,
@@ -1168,12 +1168,12 @@ pub fn ensure_intrinsic_gas_tempo_tx(
         }
     }
 
-    // TIP-1016: For T2+, compute state gas and validate gas_limit covers both execution + state gas.
+    // TIP-1016: For T3+, compute state gas and validate gas_limit covers both execution + state gas.
     // State gas is tracked separately via initial_state_gas and does not count against protocol
     // limits, but must still fit within gas_limit.
-    // For pre-T2, state gas is bundled into initial_total_gas (no split), so we clear
+    // For pre-T3, state gas is bundled into initial_total_gas (no split), so we clear
     // initial_state_gas to avoid double-counting from upstream defaults in initial_tx_gas.
-    if !spec.is_t2() {
+    if !spec.is_t3() {
         gas.initial_state_gas = 0;
     } else {
         // nonce == 0 with non-expiring nonce: potential new account creation
@@ -1194,8 +1194,8 @@ pub fn ensure_intrinsic_gas_tempo_tx(
     if gas_limit < total_intrinsic || gas_limit < gas.floor_gas {
         Err(InvalidPoolTransactionError::IntrinsicGasTooLow)
     } else {
-        // TIP-1016: Cache intrinsic state gas for T2+ transactions
-        if spec.is_t2() {
+        // TIP-1016: Cache intrinsic state gas for T3+ transactions
+        if spec.is_t3() {
             tx.set_intrinsic_state_gas(gas.initial_state_gas);
         }
         Ok(())
@@ -5699,7 +5699,7 @@ mod tests {
                 let state_gas = transaction.transaction().intrinsic_state_gas();
                 assert_eq!(
                     state_gas, 245_000,
-                    "state gas should be 245k for nonce=0 T2 tx"
+                    "state gas should be 245k for nonce=0 T3 tx"
                 );
                 assert_eq!(
                     transaction.transaction().execution_gas_limit(),

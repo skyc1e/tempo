@@ -135,8 +135,8 @@ impl ConfigureEvm for TempoEvmConfig {
         // Apply TIP-1000 gas params for T1 hardfork.
         let mut cfg_env = cfg_env.with_spec_and_gas_params(spec, tempo_gas_params(spec));
         cfg_env.tx_gas_limit_cap = spec.tx_gas_limit_cap();
-        // TIP-1016: Enable state gas tracking for T2+
-        cfg_env.enable_amsterdam_eip8037 = spec.is_t2();
+        // TIP-1016: Enable state gas tracking for T3+
+        cfg_env.enable_amsterdam_eip8037 = spec.is_t3();
 
         Ok(EvmEnv {
             cfg_env,
@@ -174,8 +174,8 @@ impl ConfigureEvm for TempoEvmConfig {
         // Apply TIP-1000 gas params for T1 hardfork.
         let mut cfg_env = cfg_env.with_spec_and_gas_params(spec, tempo_gas_params(spec));
         cfg_env.tx_gas_limit_cap = spec.tx_gas_limit_cap();
-        // TIP-1016: Enable state gas tracking for T2+
-        cfg_env.enable_amsterdam_eip8037 = spec.is_t2();
+        // TIP-1016: Enable state gas tracking for T3+
+        cfg_env.enable_amsterdam_eip8037 = spec.is_t3();
 
         Ok(EvmEnv {
             cfg_env,
@@ -353,17 +353,17 @@ mod tests {
         );
     }
 
-    /// TIP-1016: enable_amsterdam_eip8037 must be set when T2 hardfork is active.
+    /// TIP-1016: enable_amsterdam_eip8037 must be set when T3 hardfork is active.
     /// This gates the reservoir model, tx cap bypass, and state gas tracking.
     #[test]
-    fn test_evm_env_t2_enable_amsterdam_eip8037() {
+    fn test_evm_env_t3_enable_amsterdam_eip8037() {
         let chainspec = DEV.clone();
         let evm_config = TempoEvmConfig::new(chainspec.clone());
 
         let header = TempoHeader {
             inner: alloy_consensus::Header {
                 number: 100,
-                timestamp: 1000, // After T2 activation in DEV
+                timestamp: 1000, // After T3 activation in DEV
                 gas_limit: 30_000_000,
                 base_fee_per_gas: Some(1000),
                 ..Default::default()
@@ -373,40 +373,37 @@ mod tests {
             shared_gas_limit: 3_000_000,
         };
 
-        // Verify we're in T2
-        assert!(chainspec.tempo_hardfork_at(header.timestamp()).is_t2());
+        // Verify we're in T3
+        assert!(chainspec.tempo_hardfork_at(header.timestamp()).is_t3());
 
         let evm_env = evm_config.evm_env(&header).unwrap();
 
         assert!(
             evm_env.cfg_env.enable_amsterdam_eip8037,
-            "TIP-1016: enable_amsterdam_eip8037 must be true when T2 hardfork is active"
+            "TIP-1016: enable_amsterdam_eip8037 must be true when T3 hardfork is active"
         );
     }
 
-    /// TIP-1016: enable_amsterdam_eip8037 must NOT be set for pre-T2 hardforks.
+    /// TIP-1016: enable_amsterdam_eip8037 must NOT be set for pre-T3 hardforks.
     #[test]
-    fn test_evm_env_pre_t2_no_state_gas() {
+    fn test_evm_env_pre_t3_no_state_gas() {
         let chainspec = DEV.clone();
         let _evm_config = TempoEvmConfig::new(chainspec);
 
-        // Use a header that would be T1 but not T2
-        // We need a chainspec where T1 is active but T2 is not
-        // DEV has all forks at 0, so we need to check with a custom chainspec
-        // For now, verify that a T1-only spec does NOT enable state gas
-        let t1_spec = TempoHardfork::T1;
-        let gas_params = tempo_gas_params(t1_spec);
-        let cfg = revm::context::CfgEnv::new_with_spec_and_gas_params(t1_spec, gas_params);
+        // Verify that a T2-only spec does NOT enable state gas
+        let t2_spec = TempoHardfork::T2;
+        let gas_params = tempo_gas_params(t2_spec);
+        let cfg = revm::context::CfgEnv::new_with_spec_and_gas_params(t2_spec, gas_params);
 
         assert!(
             !cfg.enable_amsterdam_eip8037,
-            "enable_amsterdam_eip8037 must be false for pre-T2 hardforks"
+            "enable_amsterdam_eip8037 must be false for pre-T3 hardforks"
         );
     }
 
-    /// TIP-1016: next_evm_env must also set enable_amsterdam_eip8037 for T2.
+    /// TIP-1016: next_evm_env must also set enable_amsterdam_eip8037 for T3.
     #[test]
-    fn test_next_evm_env_t2_enable_amsterdam_eip8037() {
+    fn test_next_evm_env_t3_enable_amsterdam_eip8037() {
         let chainspec = DEV.clone();
         let evm_config = TempoEvmConfig::new(chainspec.clone());
 
@@ -425,7 +422,7 @@ mod tests {
 
         let attributes = TempoNextBlockEnvAttributes {
             inner: NextBlockEnvAttributes {
-                timestamp: 1000, // After T2 activation
+                timestamp: 1000, // After T3 activation
                 suggested_fee_recipient: Address::repeat_byte(0x02),
                 prev_randao: B256::repeat_byte(0x03),
                 gas_limit: 30_000_000,
@@ -439,18 +436,18 @@ mod tests {
             subblock_fee_recipients: HashMap::new(),
         };
 
-        // Verify we're in T2
+        // Verify we're in T3
         assert!(
             chainspec
                 .tempo_hardfork_at(attributes.inner.timestamp)
-                .is_t2()
+                .is_t3()
         );
 
         let evm_env = evm_config.next_evm_env(&parent, &attributes).unwrap();
 
         assert!(
             evm_env.cfg_env.enable_amsterdam_eip8037,
-            "TIP-1016: next_evm_env must set enable_amsterdam_eip8037 for T2"
+            "TIP-1016: next_evm_env must set enable_amsterdam_eip8037 for T3"
         );
     }
 
