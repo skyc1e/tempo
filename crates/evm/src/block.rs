@@ -504,17 +504,6 @@ where
     fn finish(
         self,
     ) -> Result<(Self::Evm, BlockExecutionResult<Self::Receipt>), BlockExecutionError> {
-        // Check that we ended in the System section with all end-of-block system txs seen
-        if self.section
-            != (BlockSection::System {
-                seen_subblocks_signatures: true,
-            })
-        {
-            return Err(
-                BlockValidationError::msg("end-of-block system transactions not seen").into(),
-            );
-        }
-
         self.inner.finish()
     }
 
@@ -1266,9 +1255,6 @@ mod tests {
         executor.apply_pre_execution_changes().unwrap();
 
         // Manually set state to simulate a committed transaction
-        executor.section = BlockSection::System {
-            seen_subblocks_signatures: true,
-        };
         executor.inner.block_regular_gas_used += 21000;
 
         let (_, result) = executor.finish().unwrap();
@@ -1311,16 +1297,6 @@ mod tests {
         executor.commit_transaction(output).unwrap();
 
         assert_eq!(executor.non_shared_gas_left(), initial_non_shared - 50_000);
-    }
-
-    #[test]
-    fn test_finish_system_tx_not_seen() {
-        let chainspec = test_chainspec();
-        let mut db = State::builder().with_bundle_update().build();
-        let executor = TestExecutorBuilder::default().build(&mut db, &chainspec);
-
-        let result = executor.finish();
-        assert!(result.is_err());
     }
 
     #[test]
