@@ -561,9 +561,9 @@ async fn test_tip1016_multiple_sstore_zero_to_nonzero_additive() -> eyre::Result
 /// Corner case: two storage-creating transactions in the same block.
 ///
 /// Each tx does SSTORE zero->non-zero. The block's cumulative storage creation gas
-/// should be the sum of both (2 x 245,000 = 490,000). This tests the accumulation
-/// in `cumulative_storage_creation_gas` and guards against double-subtraction bugs
-/// between `commit_transaction()` and `finish()`.
+/// should be the sum of both (2 x 245,000 = 490,000). This tests that the inner
+/// executor's `block_regular_gas_used` correctly excludes state gas across
+/// multiple transactions.
 #[tokio::test(flavor = "multi_thread")]
 async fn test_tip1016_two_storage_txs_same_block() -> eyre::Result<()> {
     reth_tracing::init_test_tracing();
