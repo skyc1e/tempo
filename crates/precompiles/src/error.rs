@@ -14,10 +14,11 @@ use alloy::{
     primitives::{Selector, U256},
     sol_types::{Panic, PanicKind, SolError, SolInterface},
 };
+use alloy_evm::precompiles::{PrecompileOutputExt, PrecompileResultExt};
 use revm::{
     context::journaled_state::JournalLoadErasedError,
     interpreter::gas::GasTracker,
-    precompile::{PrecompileError, PrecompileOutput, PrecompileResult},
+    precompile::PrecompileError,
 };
 use tempo_contracts::precompiles::{
     AccountKeychainError, FeeManagerError, NonceError, RolesAuthError, StablecoinDEXError,
@@ -135,12 +136,12 @@ impl TempoPrecompileError {
         Self::Panic(PanicKind::ArrayOutOfBounds)
     }
 
-    /// ABI-encodes this error and wraps it as a reverted [`PrecompileResult`].
+    /// ABI-encodes this error and wraps it as a reverted [`PrecompileResultExt`].
     ///
     /// # Errors
     /// - `PrecompileError::OutOfGas` — if the variant is [`OutOfGas`](Self::OutOfGas)
     /// - `PrecompileError::Fatal` — if the variant is [`Fatal`](Self::Fatal)
-    pub fn into_precompile_result(self, gas: u64) -> PrecompileResult {
+    pub fn into_precompile_result(self, gas: u64) -> PrecompileResultExt {
         let bytes = match self {
             Self::StablecoinDEX(e) => e.abi_encode().into(),
             Self::TIP20(e) => e.abi_encode().into(),
@@ -172,7 +173,7 @@ impl TempoPrecompileError {
                 return Err(PrecompileError::Fatal(msg).into());
             }
         };
-        Ok(PrecompileOutput {
+        Ok(PrecompileOutputExt {
             gas: GasTracker::new(gas, 0, 0),
             bytes,
             reverted: true,
@@ -251,14 +252,14 @@ pub fn decode_error<'a>(data: &'a [u8]) -> Option<DecodedTempoPrecompileError<'a
         .and_then(|decoder| decoder(data))
 }
 
-/// Extension trait to convert `Result<T, TempoPrecompileError>` into a [`PrecompileResult`].
+/// Extension trait to convert `Result<T, TempoPrecompileError>` into a [`PrecompileResultExt`].
 pub trait IntoPrecompileResult<T> {
-    /// Converts `self` into a [`PrecompileResult`], using `encode_ok` for the success path.
+    /// Converts `self` into a [`PrecompileResultExt`], using `encode_ok` for the success path.
     fn into_precompile_result(
         self,
         gas: u64,
         encode_ok: impl FnOnce(T) -> alloy::primitives::Bytes,
-    ) -> PrecompileResult;
+    ) -> PrecompileResultExt;
 }
 
 impl<T> IntoPrecompileResult<T> for Result<T> {
@@ -266,9 +267,9 @@ impl<T> IntoPrecompileResult<T> for Result<T> {
         self,
         gas: u64,
         encode_ok: impl FnOnce(T) -> alloy::primitives::Bytes,
-    ) -> PrecompileResult {
+    ) -> PrecompileResultExt {
         match self {
-            Ok(res) => Ok(PrecompileOutput {
+            Ok(res) => Ok(PrecompileOutputExt {
                 gas: GasTracker::new(gas, 0, 0),
                 bytes: encode_ok(res),
                 reverted: false,
@@ -283,7 +284,7 @@ impl<T> IntoPrecompileResult<T> for TempoPrecompileError {
         self,
         gas: u64,
         _encode_ok: impl FnOnce(T) -> alloy::primitives::Bytes,
-    ) -> PrecompileResult {
+    ) -> PrecompileResultExt {
         Self::into_precompile_result(self, gas)
     }
 }

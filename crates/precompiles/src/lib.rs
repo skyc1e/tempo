@@ -43,12 +43,14 @@ use alloy::{
     sol,
     sol_types::{SolCall, SolError},
 };
-use alloy_evm::precompiles::{DynPrecompile, PrecompilesMap};
+use alloy_evm::precompiles::{
+    DynPrecompile, PrecompileOutputExt, PrecompileResultExt, PrecompilesMap,
+};
 use revm::{
     context::CfgEnv,
     handler::EthPrecompiles,
     interpreter::gas::GasTracker,
-    precompile::{PrecompileError, PrecompileId, PrecompileOutput, PrecompileResult},
+    precompile::{PrecompileError, PrecompileId},
     primitives::hardfork::SpecId,
 };
 
@@ -90,7 +92,7 @@ pub trait Precompile {
     ///
     /// Business-logic errors are returned as reverted [`PrecompileOutput`]s with ABI-encoded
     /// error data, while fatal failures (e.g. out-of-gas) are returned as [`PrecompileError`].
-    fn call(&mut self, calldata: &[u8], msg_sender: Address) -> PrecompileResult;
+    fn call(&mut self, calldata: &[u8], msg_sender: Address) -> PrecompileResultExt;
 }
 
 /// Returns the full Tempo precompiles for the given config.
@@ -152,12 +154,11 @@ macro_rules! tempo_precompile {
         let gas_params = $cfg.gas_params.clone();
         DynPrecompile::new_stateful(PrecompileId::Custom($id.into()), move |$input| {
             if !$input.is_direct_call() {
-                return Ok(PrecompileOutput::new(
-                    0,
-                    0,
-                    DelegateCallNotAllowed {}.abi_encode().into(),
-                )
-                .reverted());
+                return Ok(PrecompileOutputExt {
+                    gas: GasTracker::new(0, 0, 0),
+                    bytes: DelegateCallNotAllowed {}.abi_encode().into(),
+                    reverted: true,
+                });
             }
             let mut storage = crate::storage::evm::EvmPrecompileStorageProvider::new(
                 $input.internals,
@@ -240,13 +241,13 @@ impl ValidatorConfigV2 {
 
 /// Dispatches a parameterless view call, encoding the return via `T`.
 #[inline]
-fn metadata<T: SolCall>(f: impl FnOnce() -> Result<T::Return>) -> PrecompileResult {
+fn metadata<T: SolCall>(f: impl FnOnce() -> Result<T::Return>) -> PrecompileResultExt {
     f().into_precompile_result(0, |ret| T::abi_encode_returns(&ret).into())
 }
 
 /// Dispatches a read-only call with decoded arguments, encoding the return via `T`.
 #[inline]
-fn view<T: SolCall>(call: T, f: impl FnOnce(T) -> Result<T::Return>) -> PrecompileResult {
+fn view<T: SolCall>(call: T, f: impl FnOnce(T) -> Result<T::Return>) -> PrecompileResultExt {
     f(call).into_precompile_result(0, |ret| T::abi_encode_returns(&ret).into())
 }
 
@@ -258,11 +259,13 @@ fn mutate<T: SolCall>(
     call: T,
     sender: Address,
     f: impl FnOnce(Address, T) -> Result<T::Return>,
-) -> PrecompileResult {
+) -> PrecompileResultExt {
     if StorageCtx.is_static() {
-        return Ok(
-            PrecompileOutput::new(0, 0, StaticCallNotAllowed {}.abi_encode().into()).reverted(),
-        );
+        return Ok(PrecompileOutputExt {
+            gas: GasTracker::new(0, 0, 0),
+            bytes: StaticCallNotAllowed {}.abi_encode().into(),
+            reverted: true,
+        });
     }
     f(sender, call).into_precompile_result(0, |ret| T::abi_encode_returns(&ret).into())
 }
@@ -275,18 +278,23 @@ fn mutate_void<T: SolCall>(
     call: T,
     sender: Address,
     f: impl FnOnce(Address, T) -> Result<()>,
-) -> PrecompileResult {
+) -> PrecompileResultExt {
     if StorageCtx.is_static() {
-        return Ok(
-            PrecompileOutput::new(0, 0, StaticCallNotAllowed {}.abi_encode().into()).reverted(),
-        );
+        return Ok(PrecompileOutputExt {
+            gas: GasTracker::new(0, 0, 0),
+            bytes: StaticCallNotAllowed {}.abi_encode().into(),
+            reverted: true,
+        });
     }
     f(sender, call).into_precompile_result(0, |()| Bytes::new())
 }
 
-/// Fills gas accounting fields on a [`PrecompileOutput`] from the storage context.
+/// Fills gas accounting fields on a [`PrecompileOutputExt`] from the storage context.
 #[inline]
-fn fill_precompile_output(mut output: PrecompileOutput, storage: &StorageCtx) -> PrecompileOutput {
+fn fill_precompile_output(
+    mut output: PrecompileOutputExt,
+    storage: &StorageCtx,
+) -> PrecompileOutputExt {
     let gas_limit = storage.gas_limit();
     let gas_used = storage.gas_used();
     output.gas = GasTracker::new(gas_limit, gas_limit - gas_used, 0);
@@ -300,7 +308,7 @@ fn fill_precompile_output(mut output: PrecompileOutput, storage: &StorageCtx) ->
 
 /// Returns an ABI-encoded `UnknownFunctionSelector` revert for the given 4-byte selector.
 #[inline]
-pub fn unknown_selector(selector: [u8; 4], gas: u64) -> PrecompileResult {
+pub fn unknown_selector(selector: [u8; 4], gas: u64) -> PrecompileResultExt {
     error::TempoPrecompileError::UnknownFunctionSelector(selector).into_precompile_result(gas)
 }
 
@@ -314,14 +322,18 @@ pub fn unknown_selector(selector: [u8; 4], gas: u64) -> PrecompileResult {
 fn dispatch_call<T>(
     calldata: &[u8],
     decode: impl FnOnce(&[u8]) -> core::result::Result<T, alloy::sol_types::Error>,
-    f: impl FnOnce(T) -> PrecompileResult,
-) -> PrecompileResult {
+    f: impl FnOnce(T) -> PrecompileResultExt,
+) -> PrecompileResultExt {
     let storage = StorageCtx::default();
 
     if calldata.len() < 4 {
         if storage.spec().is_t1() {
             return Ok(fill_precompile_output(
-                PrecompileOutput::new(0, 0, Bytes::new()).reverted(),
+                PrecompileOutputExt {
+                    gas: GasTracker::new(0, 0, 0),
+                    bytes: Bytes::new(),
+                    reverted: true,
+                },
                 &storage,
             ));
         } else {
@@ -339,7 +351,11 @@ fn dispatch_call<T>(
                 .map(|res| fill_precompile_output(res, &storage))
         }
         Err(_) => Ok(fill_precompile_output(
-            PrecompileOutput::new(0, 0, Bytes::new()).reverted(),
+            PrecompileOutputExt {
+                gas: GasTracker::new(0, 0, 0),
+                bytes: Bytes::new(),
+                reverted: true,
+            },
             &storage,
         )),
     }
@@ -347,7 +363,7 @@ fn dispatch_call<T>(
 
 /// Asserts that `result` is a reverted output whose bytes decode to `expected_error`.
 #[cfg(test)]
-pub fn expect_precompile_revert<E>(result: &PrecompileResult, expected_error: E)
+pub fn expect_precompile_revert<E>(result: &PrecompileResultExt, expected_error: E)
 where
     E: SolInterface + PartialEq + std::fmt::Debug,
 {
@@ -403,6 +419,7 @@ mod tests {
             is_static: false,
             target_address,
             bytecode_address,
+            reservoir: 0,
         };
 
         let result = AlloyEvmPrecompile::call(&precompile, input);
@@ -449,6 +466,7 @@ mod tests {
                 value: U256::ZERO,
                 target_address: token_address,
                 bytecode_address: token_address,
+                reservoir: 0,
             };
 
             AlloyEvmPrecompile::call(&precompile, input)
@@ -523,6 +541,7 @@ mod tests {
                 value: U256::ZERO,
                 target_address: PATH_USD_ADDRESS,
                 bytecode_address: PATH_USD_ADDRESS,
+                reservoir: 0,
             };
 
             AlloyEvmPrecompile::call(&precompile, input)
@@ -557,7 +576,7 @@ mod tests {
         assert!(
             matches!(
                 &result,
-                Err(failure) if matches!(&failure.error, PrecompileError::Other(msg) if msg.contains("missing function selector"))
+                Err(failure) if matches!(&failure.precompile_error, PrecompileError::Other(msg) if msg.contains("missing function selector"))
             ),
             "T0: expected PrecompileError for invalid calldata, got {result:?}"
         );

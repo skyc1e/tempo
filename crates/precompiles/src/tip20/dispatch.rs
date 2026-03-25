@@ -12,7 +12,8 @@ use alloy::{
     primitives::Address,
     sol_types::{SolCall, SolInterface},
 };
-use revm::precompile::{PrecompileError, PrecompileResult};
+use alloy_evm::precompiles::PrecompileResultExt;
+use revm::precompile::PrecompileError;
 use tempo_contracts::precompiles::{IRolesAuth::IRolesAuthCalls, ITIP20::ITIP20Calls, TIP20Error};
 
 /// Decoded call variant — either a TIP-20 token call or a role-management call.
@@ -35,7 +36,7 @@ impl TIP20Call {
 }
 
 impl Precompile for TIP20Token {
-    fn call(&mut self, calldata: &[u8], msg_sender: Address) -> PrecompileResult {
+    fn call(&mut self, calldata: &[u8], msg_sender: Address) -> PrecompileResultExt {
         self.storage
             .deduct_gas(input_cost(calldata.len()))
             .map_err(|_| PrecompileError::OutOfGas)?;
@@ -257,7 +258,7 @@ mod tests {
             let mut token = TIP20Setup::create("Test", "TST", sender).apply()?;
 
             let result = token.call(&Bytes::from([0x12, 0x34]), sender);
-            assert!(matches!(result, Err(f) if matches!(f.error, PrecompileError::Other(_))));
+            assert!(matches!(result, Err(f) if matches!(f.precompile_error, PrecompileError::Other(_))));
 
             Ok(())
         })
