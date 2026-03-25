@@ -442,8 +442,12 @@ where
             tx,
         } = output;
 
+        // Snapshot block_regular_gas_used before commit to derive per-tx execution gas.
+        // block_regular_gas_used (from ResultGas::block_regular_gas_used()) correctly
+        // excludes state gas before applying floor, unlike tx_gas_used() - state_gas_used().
+        let regular_gas_before = self.inner.block_regular_gas_used;
         let gas_output = self.inner.commit_transaction(inner)?;
-        let gas_used = gas_output.tx_gas_used();
+        let gas_used = self.inner.block_regular_gas_used - regular_gas_before;
 
         // TODO: remove once revm supports emitting logs for reverted transactions
         //
@@ -500,15 +504,18 @@ where
     fn finish(
         self,
     ) -> Result<(Self::Evm, BlockExecutionResult<Self::Receipt>), BlockExecutionError> {
-        let tx_gas_used = self.inner.tx_gas_used;
-        let (evm, mut result) = self.inner.finish()?;
-        // The upstream `EthBlockExecutor::finish()` sets `gas_used` to
-        // `max_block_gas_used()` (the pre-refund `block_regular_gas_used`),
-        // but receipts accumulate the post-refund `tx_gas_used`. Override so
-        // `header.gas_used` matches `cumulative_gas_used` in the last receipt,
-        // which is required by post-execution validation.
-        result.gas_used = tx_gas_used;
-        Ok((evm, result))
+        // Check that we ended in the System section with all end-of-block system txs seen
+        if self.section
+            != (BlockSection::System {
+                seen_subblocks_signatures: true,
+            })
+        {
+            return Err(
+                BlockValidationError::msg("end-of-block system transactions not seen").into(),
+            );
+        }
+
+        self.inner.finish()
     }
 
     fn set_state_hook(&mut self, hook: Option<Box<dyn OnStateHook>>) {
@@ -553,6 +560,11 @@ where
     /// Get the current section for assertions.
     pub(crate) fn section(&self) -> BlockSection {
         self.section
+    }
+
+    /// Get the non-shared gas left for assertions.
+    pub(crate) fn non_shared_gas_left(&self) -> u64 {
+        self.non_shared_gas_left
     }
 }
 
@@ -1144,6 +1156,174 @@ mod tests {
     }
 
     #[test]
+    fn test_commit_transaction_tracks_total_cumulative_gas() {
+        let chainspec = test_chainspec();
+        let mut db = State::builder().with_bundle_update().build();
+        let mut executor = TestExecutorBuilder::default()
+            .with_general_gas_limit(30_000_000)
+            .with_parent_beacon_block_root(B256::ZERO)
+            .build(&mut db, &chainspec);
+
+        executor.apply_pre_execution_changes().unwrap();
+
+        let tx = create_legacy_tx();
+        let output = TempoTxResult {
+            inner: EthTxResult {
+                result: ResultAndState {
+                    result: revm::context::result::ExecutionResult::Success {
+                        reason: revm::context::result::SuccessReason::Return,
+                        gas: ResultGas::new_with_state_gas(21000, 0, 0, 0),
+                        logs: vec![],
+                        output: revm::context::result::Output::Call(Bytes::new()),
+                    },
+                    state: Default::default(),
+                },
+                blob_gas_used: 0,
+                tx_type: tx.tx_type(),
+            },
+            next_section: BlockSection::NonShared,
+            is_payment: false,
+            tx: None,
+        };
+
+        let gas_output = executor.commit_transaction(output).unwrap();
+
+        // With zero storage creation gas, execution gas equals total gas
+        assert_eq!(gas_output.tx_gas_used(), 21000);
+    }
+
+    #[test]
+    fn test_cumulative_gas_accumulates_across_transactions() {
+        let chainspec = test_chainspec();
+        let mut db = State::builder().with_bundle_update().build();
+        let mut executor = TestExecutorBuilder::default()
+            .with_general_gas_limit(30_000_000)
+            .with_parent_beacon_block_root(B256::ZERO)
+            .build(&mut db, &chainspec);
+
+        executor.apply_pre_execution_changes().unwrap();
+
+        // Commit first transaction (21000 gas)
+        let tx1 = create_legacy_tx();
+        let output1 = TempoTxResult {
+            inner: EthTxResult {
+                result: ResultAndState {
+                    result: revm::context::result::ExecutionResult::Success {
+                        reason: revm::context::result::SuccessReason::Return,
+                        gas: ResultGas::new_with_state_gas(21000, 0, 0, 0),
+                        logs: vec![],
+                        output: revm::context::result::Output::Call(Bytes::new()),
+                    },
+                    state: Default::default(),
+                },
+                blob_gas_used: 0,
+                tx_type: tx1.tx_type(),
+            },
+            next_section: BlockSection::NonShared,
+            is_payment: false,
+            tx: None,
+        };
+        executor.commit_transaction(output1).unwrap();
+
+        // Commit second transaction (50000 gas)
+        let tx2 = create_legacy_tx();
+        let output2 = TempoTxResult {
+            inner: EthTxResult {
+                result: ResultAndState {
+                    result: revm::context::result::ExecutionResult::Success {
+                        reason: revm::context::result::SuccessReason::Return,
+                        gas: ResultGas::new_with_state_gas(50000, 0, 0, 0),
+                        logs: vec![],
+                        output: revm::context::result::Output::Call(Bytes::new()),
+                    },
+                    state: Default::default(),
+                },
+                blob_gas_used: 0,
+                tx_type: tx2.tx_type(),
+            },
+            next_section: BlockSection::NonShared,
+            is_payment: false,
+            tx: None,
+        };
+        executor.commit_transaction(output2).unwrap();
+
+        // Receipts should have cumulative total gas (tracked by inner executor)
+        let receipts = executor.receipts();
+        assert_eq!(receipts[0].cumulative_gas_used, 21000);
+        assert_eq!(receipts[1].cumulative_gas_used, 71000);
+    }
+
+    #[test]
+    fn test_finish_returns_execution_gas_for_block_header() {
+        let chainspec = test_chainspec();
+        let mut db = State::builder().with_bundle_update().build();
+        let mut executor = TestExecutorBuilder::default()
+            .with_general_gas_limit(30_000_000)
+            .with_parent_beacon_block_root(B256::ZERO)
+            .with_section(BlockSection::NonShared)
+            .build(&mut db, &chainspec);
+
+        executor.apply_pre_execution_changes().unwrap();
+
+        // Manually set state to simulate a committed transaction
+        executor.section = BlockSection::System {
+            seen_subblocks_signatures: true,
+        };
+        executor.inner.block_regular_gas_used += 21000;
+
+        let (_, result) = executor.finish().unwrap();
+        // Block header gas_used should be execution gas
+        assert_eq!(result.gas_used, 21000);
+    }
+
+    #[test]
+    fn test_non_shared_gas_uses_execution_gas_only() {
+        let chainspec = test_chainspec();
+        let mut db = State::builder().with_bundle_update().build();
+        let mut executor = TestExecutorBuilder::default()
+            .with_general_gas_limit(30_000_000)
+            .with_parent_beacon_block_root(B256::ZERO)
+            .build(&mut db, &chainspec);
+
+        executor.apply_pre_execution_changes().unwrap();
+
+        let initial_non_shared = executor.non_shared_gas_left();
+
+        let tx = create_legacy_tx();
+        let output = TempoTxResult {
+            inner: EthTxResult {
+                result: ResultAndState {
+                    result: revm::context::result::ExecutionResult::Success {
+                        reason: revm::context::result::SuccessReason::Return,
+                        gas: ResultGas::new_with_state_gas(50_000, 0, 0, 0),
+                        logs: vec![],
+                        output: revm::context::result::Output::Call(Bytes::new()),
+                    },
+                    state: Default::default(),
+                },
+                blob_gas_used: 0,
+                tx_type: tx.tx_type(),
+            },
+            next_section: BlockSection::NonShared,
+            is_payment: false,
+            tx: None,
+        };
+        executor.commit_transaction(output).unwrap();
+
+        assert_eq!(executor.non_shared_gas_left(), initial_non_shared - 50_000);
+    }
+
+    #[test]
+    fn test_finish_system_tx_not_seen() {
+        let chainspec = test_chainspec();
+        let mut db = State::builder().with_bundle_update().build();
+        let executor = TestExecutorBuilder::default().build(&mut db, &chainspec);
+
+        let result = executor.finish();
+        assert!(result.is_err());
+    }
+
+    #[test]
     fn test_apply_pre_execution_deploys_validator_v2_code() {
         use std::sync::Arc;
         use tempo_chainspec::spec::DEV;
@@ -1160,48 +1340,5 @@ mod tests {
         let acc = db.load_cache_account(VALIDATOR_CONFIG_V2_ADDRESS).unwrap();
         let info = acc.account_info().unwrap();
         assert!(!info.is_empty_code_hash());
-    }
-
-    /// Regression test: when a transaction earns a gas refund (e.g. clearing
-    /// storage), `finish()` must return a `gas_used` that matches the last
-    /// receipt's `cumulative_gas_used` (the post-refund / tx_gas_used value).
-    ///
-    /// Without the fix, `finish()` returns `max_block_gas_used()` which is the
-    /// pre-refund `block_regular_gas_used`, causing post-execution validation
-    /// to reject the block with `BlockGasUsed` mismatch.
-    #[test]
-    fn test_finish_gas_used_matches_receipt_cumulative_gas_with_refund() {
-        let chainspec = test_chainspec();
-        let mut db = State::builder().with_bundle_update().build();
-        let mut executor = TestExecutorBuilder::default()
-            .with_parent_beacon_block_root(B256::ZERO)
-            .build(&mut db, &chainspec);
-
-        executor.apply_pre_execution_changes().unwrap();
-
-        // Simulate a transaction that spent 50_000 gas but received a 10_000
-        // refund, so tx_gas_used = 40_000 while block_regular_gas_used = 50_000.
-        let tx_gas = 40_000u64;
-        let regular_gas = 50_000u64;
-        executor.inner.tx_gas_used = tx_gas;
-        executor.inner.block_regular_gas_used = regular_gas;
-
-        // Also add a matching receipt so the output is self-consistent.
-        executor.inner.receipts.push(TempoReceipt {
-            tx_type: TempoTxType::Legacy,
-            success: true,
-            cumulative_gas_used: tx_gas,
-            logs: vec![],
-        });
-
-        let (_evm, result) = executor.finish().expect("finish should succeed");
-
-        let last_cumulative = result.receipts.last().unwrap().cumulative_gas_used;
-        assert_eq!(
-            result.gas_used, last_cumulative,
-            "header gas_used ({}) must equal last receipt cumulative_gas_used ({}) \
-             to pass post-execution validation",
-            result.gas_used, last_cumulative
-        );
     }
 }
