@@ -108,7 +108,7 @@ use tempo_contracts::precompiles::{
     ITIP20Factory,
 };
 use tempo_node::node::TempoNode;
-use tempo_payload_types::TempoPayloadAttributes;
+use tempo_payload_types::{TempoPayloadAttributes, TempoPayloadBuilderAttributes};
 use tempo_precompiles::{PATH_USD_ADDRESS, TIP20_FACTORY_ADDRESS, tip20::ISSUER_ROLE};
 
 /// Creates a test TIP20 token with issuer role granted to the caller
@@ -428,13 +428,19 @@ impl TestNodeBuilder {
 }
 
 /// Default attributes generator for payload building
-fn default_attributes_generator(timestamp: u64) -> TempoPayloadAttributes {
-    PayloadAttributes {
+fn default_attributes_generator(timestamp: u64) -> TempoPayloadBuilderAttributes {
+    let attrs: TempoPayloadAttributes = PayloadAttributes {
         timestamp,
         prev_randao: alloy::primitives::B256::ZERO,
         suggested_fee_recipient: alloy::primitives::Address::ZERO,
         withdrawals: Some(vec![]),
         parent_beacon_block_root: Some(alloy::primitives::B256::ZERO),
     }
-    .into()
+    .into();
+    reth_payload_primitives::PayloadBuilderAttributes::try_new(
+        alloy::primitives::B256::ZERO,
+        attrs,
+        0,
+    )
+    .expect("infallible")
 }

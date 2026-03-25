@@ -258,7 +258,9 @@ mod tests {
             let mut token = TIP20Setup::create("Test", "TST", sender).apply()?;
 
             let result = token.call(&Bytes::from([0x12, 0x34]), sender);
-            assert!(matches!(result, Err(f) if matches!(f.precompile_error, PrecompileError::Other(_))));
+            assert!(
+                matches!(result, Err(f) if matches!(f.precompile_error, PrecompileError::Other(_)))
+            );
 
             Ok(())
         })

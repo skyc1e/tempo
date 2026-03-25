@@ -123,7 +123,9 @@ mod tests {
             validator_config.initialize(owner)?;
 
             let result = validator_config.call(&[0x12, 0x34], sender);
-            assert!(matches!(result, Err(f) if matches!(f.precompile_error, PrecompileError::Other(_))));
+            assert!(
+                matches!(result, Err(f) if matches!(f.precompile_error, PrecompileError::Other(_)))
+            );
 
             Ok(())
         })

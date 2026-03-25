@@ -16,8 +16,7 @@ use alloy::{
 };
 use alloy_evm::precompiles::{PrecompileOutputExt, PrecompileResultExt};
 use revm::{
-    context::journaled_state::JournalLoadErasedError,
-    interpreter::gas::GasTracker,
+    context::journaled_state::JournalLoadErasedError, interpreter::gas::GasTracker,
     precompile::PrecompileError,
 };
 use tempo_contracts::precompiles::{
