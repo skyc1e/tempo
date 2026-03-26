@@ -188,10 +188,11 @@ fn adjusted_initial_gas(
 ) -> InitialAndFloorGas {
     if spec.is_t1() {
         let state_gas = init_and_floor_gas.initial_state_gas + evm_initial_state_gas;
-        // initial_total_gas must include initial_state_gas (upstream invariant:
-        // initial_state_gas is a subset of initial_total_gas).
+        // evm_initial_gas already includes init_and_floor_gas.initial_state_gas
+        // (upstream folds state gas into total via initial_total_gas += initial_state_gas).
+        // Only add the runtime delta (evm_initial_state_gas) to avoid double-counting.
         InitialAndFloorGas::new_with_state_gas(
-            evm_initial_gas + state_gas,
+            evm_initial_gas + evm_initial_state_gas,
             state_gas,
             init_and_floor_gas.floor_gas,
         )
@@ -3629,7 +3630,9 @@ mod tests {
     }
 
     /// TIP-1016: Standard CREATE tx should populate initial_state_gas with
-    /// new_account_state_gas + create_state_gas when state gas is enabled (T2+).
+    /// create_state_gas when state gas is enabled (T3+).
+    /// Note: new_account_state_gas for the caller (nonce==0 with 2D nonce) is added
+    /// later in validate_against_state_and_deduct_caller, not in upstream initial_tx_gas.
     #[test]
     fn test_state_gas_standard_create_tx_populates_initial_state_gas() {
         let gas_params = tempo_gas_params(TempoHardfork::T3);
@@ -3640,7 +3643,7 @@ mod tests {
             0, 0, 0,
         );
 
-        let expected_state_gas = gas_params.new_account_state_gas() + gas_params.create_state_gas();
+        let expected_state_gas = gas_params.create_state_gas();
 
         assert!(
             expected_state_gas > 0,
@@ -3649,8 +3652,7 @@ mod tests {
         assert_eq!(
             init_gas.initial_state_gas,
             expected_state_gas,
-            "CREATE tx should have initial_state_gas = new_account_state_gas ({}) + create_state_gas ({})",
-            gas_params.new_account_state_gas(),
+            "CREATE tx should have initial_state_gas = create_state_gas ({})",
             gas_params.create_state_gas()
         );
     }
@@ -3779,14 +3781,14 @@ mod tests {
 
         let init_gas = handler.validate_initial_tx_gas(&mut evm).unwrap();
 
-        // CREATE state gas + nonce==0 new account state gas (two different accounts)
-        let expected_state_gas = cfg.gas_params.new_account_state_gas()
-            + cfg.gas_params.create_state_gas()
-            + cfg.gas_params.new_account_state_gas();
+        // create_state_gas (from upstream initial_tx_gas for CREATE) +
+        // new_account_state_gas (from Tempo's nonce==0 check for the caller)
+        let expected_state_gas =
+            cfg.gas_params.create_state_gas() + cfg.gas_params.new_account_state_gas();
 
         assert_eq!(
             init_gas.initial_state_gas, expected_state_gas,
-            "T3 CREATE tx with nonce==0 should track state gas for both CREATE target and caller"
+            "T3 CREATE tx with nonce==0 should have create_state_gas + new_account_state_gas"
         );
     }
 
@@ -3960,37 +3962,37 @@ mod tests {
         );
     }
 
-    /// TIP-1016: adjusted_initial_gas must preserve initial_state_gas and include it in
-    /// initial_total_gas (upstream invariant: initial_state_gas is a subset of initial_total_gas).
+    /// TIP-1016: adjusted_initial_gas must preserve initial_state_gas.
+    /// evm_initial_gas already includes init_and_floor_gas.initial_state_gas (upstream folds
+    /// state gas into total), so only evm_initial_state_gas (runtime delta) is added to total.
     #[test]
     fn test_state_gas_adjusted_initial_gas_preserves_state_gas() {
+        // init simulates upstream output: total=100_000 already includes state=57_000
         let init = InitialAndFloorGas::new_with_state_gas(100_000, 57_000, 21_000);
 
-        // T3: adjusted_initial_gas should preserve initial_state_gas
+        // T3: no runtime state gas delta
         let adjusted = adjusted_initial_gas(TempoHardfork::T3, 100_000, 0, &init);
         assert_eq!(
             adjusted.initial_state_gas, 57_000,
             "adjusted_initial_gas must preserve initial_state_gas for T3"
         );
         assert_eq!(
-            adjusted.initial_total_gas,
-            100_000 + 57_000,
-            "initial_total_gas must include initial_state_gas for T3"
+            adjusted.initial_total_gas, 100_000,
+            "initial_total_gas should equal evm_initial_gas when no runtime state gas delta"
         );
 
-        // T1: adjusted_initial_gas should also preserve initial_state_gas
+        // T1: same behavior
         let adjusted_t1 = adjusted_initial_gas(TempoHardfork::T1, 100_000, 0, &init);
         assert_eq!(
             adjusted_t1.initial_state_gas, 57_000,
             "adjusted_initial_gas must preserve initial_state_gas for T1"
         );
         assert_eq!(
-            adjusted_t1.initial_total_gas,
-            100_000 + 57_000,
-            "initial_total_gas must include initial_state_gas for T1"
+            adjusted_t1.initial_total_gas, 100_000,
+            "initial_total_gas should equal evm_initial_gas when no runtime state gas delta"
         );
 
-        // T3: evm_initial_state_gas should be added to init_and_floor_gas.initial_state_gas
+        // T3: with runtime state gas delta, only delta is added to total
         let adjusted_with_extra = adjusted_initial_gas(TempoHardfork::T3, 100_000, 245_000, &init);
         assert_eq!(
             adjusted_with_extra.initial_state_gas,
@@ -3999,8 +4001,8 @@ mod tests {
         );
         assert_eq!(
             adjusted_with_extra.initial_total_gas,
-            100_000 + 57_000 + 245_000,
-            "initial_total_gas must include all state gas for T3"
+            100_000 + 245_000,
+            "initial_total_gas adds only the runtime state gas delta"
         );
     }
 
