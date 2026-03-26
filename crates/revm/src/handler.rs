@@ -187,9 +187,12 @@ fn adjusted_initial_gas(
     init_and_floor_gas: &InitialAndFloorGas,
 ) -> InitialAndFloorGas {
     if spec.is_t1() {
+        let state_gas = init_and_floor_gas.initial_state_gas + evm_initial_state_gas;
+        // initial_total_gas must include initial_state_gas (upstream invariant:
+        // initial_state_gas is a subset of initial_total_gas).
         InitialAndFloorGas::new_with_state_gas(
-            evm_initial_gas,
-            init_and_floor_gas.initial_state_gas + evm_initial_state_gas,
+            evm_initial_gas + state_gas,
+            state_gas,
             init_and_floor_gas.floor_gas,
         )
     } else {
@@ -3957,16 +3960,22 @@ mod tests {
         );
     }
 
-    /// TIP-1016: adjusted_initial_gas must preserve initial_state_gas.
+    /// TIP-1016: adjusted_initial_gas must preserve initial_state_gas and include it in
+    /// initial_total_gas (upstream invariant: initial_state_gas is a subset of initial_total_gas).
     #[test]
     fn test_state_gas_adjusted_initial_gas_preserves_state_gas() {
         let init = InitialAndFloorGas::new_with_state_gas(100_000, 57_000, 21_000);
 
-        // T2: adjusted_initial_gas should preserve initial_state_gas
+        // T3: adjusted_initial_gas should preserve initial_state_gas
         let adjusted = adjusted_initial_gas(TempoHardfork::T3, 100_000, 0, &init);
         assert_eq!(
             adjusted.initial_state_gas, 57_000,
             "adjusted_initial_gas must preserve initial_state_gas for T3"
+        );
+        assert_eq!(
+            adjusted.initial_total_gas,
+            100_000 + 57_000,
+            "initial_total_gas must include initial_state_gas for T3"
         );
 
         // T1: adjusted_initial_gas should also preserve initial_state_gas
@@ -3975,13 +3984,23 @@ mod tests {
             adjusted_t1.initial_state_gas, 57_000,
             "adjusted_initial_gas must preserve initial_state_gas for T1"
         );
+        assert_eq!(
+            adjusted_t1.initial_total_gas,
+            100_000 + 57_000,
+            "initial_total_gas must include initial_state_gas for T1"
+        );
 
-        // T2: evm_initial_state_gas should be added to init_and_floor_gas.initial_state_gas
+        // T3: evm_initial_state_gas should be added to init_and_floor_gas.initial_state_gas
         let adjusted_with_extra = adjusted_initial_gas(TempoHardfork::T3, 100_000, 245_000, &init);
         assert_eq!(
             adjusted_with_extra.initial_state_gas,
             57_000 + 245_000,
             "adjusted_initial_gas must add evm_initial_state_gas for T3"
+        );
+        assert_eq!(
+            adjusted_with_extra.initial_total_gas,
+            100_000 + 57_000 + 245_000,
+            "initial_total_gas must include all state gas for T3"
         );
     }
 
