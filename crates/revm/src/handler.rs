@@ -324,7 +324,7 @@ where
         let mut frame_result = run_loop(self, evm, first_frame_input)?;
 
         // Handle last frame result
-        self.last_frame_result(evm, &mut frame_result, 0)?;
+        self.last_frame_result(evm, &mut frame_result)?;
 
         Ok(frame_result)
     }
