@@ -186,7 +186,7 @@ fn adjusted_initial_gas(
     evm_initial_state_gas: u64,
     init_and_floor_gas: &InitialAndFloorGas,
 ) -> InitialAndFloorGas {
-    if spec.is_t1() {
+    if spec.is_t1() && init_and_floor_gas.initial_total_gas > 0 {
         let state_gas = init_and_floor_gas.initial_state_gas + evm_initial_state_gas;
         // evm_initial_gas already includes init_and_floor_gas.initial_state_gas
         // (upstream folds state gas into total via initial_total_gas += initial_state_gas).
@@ -197,6 +197,7 @@ fn adjusted_initial_gas(
             init_and_floor_gas.floor_gas,
         )
     } else {
+        // Pre-T1 or system calls (initial_total_gas == 0): pass through unchanged.
         *init_and_floor_gas
     }
 }
