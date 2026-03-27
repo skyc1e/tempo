@@ -29,7 +29,7 @@ mod codec {
         bytes::{self, BufMut},
     };
     use reth_codecs::{
-        Compact, DecompressError,
+        Compact,
         alloy::transaction::{CompactEnvelope, Envelope},
         txtype::{
             COMPACT_EXTENDED_IDENTIFIER_FLAG, COMPACT_IDENTIFIER_EIP1559,
@@ -181,7 +181,7 @@ mod codec {
     }
 
     impl reth_db_api::table::Decompress for TempoTxEnvelope {
-        fn decompress(value: &[u8]) -> Result<Self, DecompressError> {
+        fn decompress(value: &[u8]) -> Result<Self, reth_db_api::DatabaseError> {
             let (obj, _) = Compact::from_compact(value, value.len());
             Ok(obj)
         }

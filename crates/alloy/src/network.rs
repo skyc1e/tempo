@@ -3,16 +3,16 @@ use std::fmt::Debug;
 use crate::rpc::{TempoHeaderResponse, TempoTransactionReceipt, TempoTransactionRequest};
 use alloy_consensus::{ReceiptWithBloom, TxType, error::UnsupportedTransactionType};
 
+pub use alloy_network::EthereumWallet;
 use alloy_network::{
-    BuildResult, EthereumWallet, IntoWallet, Network, NetworkWallet, TransactionBuilder,
-    TransactionBuilderError, UnbuiltTransactionError,
+    BuildResult, Network, NetworkWallet, TransactionBuilder, TransactionBuilderError,
+    UnbuiltTransactionError,
 };
 use alloy_primitives::{Address, Bytes, ChainId, TxKind, U256};
 use alloy_provider::fillers::{
     ChainIdFiller, GasFiller, JoinFill, NonceFiller, RecommendedFillers,
 };
 use alloy_rpc_types_eth::{AccessList, Block, Transaction};
-use alloy_signer_local::PrivateKeySigner;
 use tempo_primitives::{
     TempoHeader, TempoReceipt, TempoTxEnvelope, TempoTxType, transaction::TempoTypedTransaction,
 };
@@ -292,11 +292,32 @@ impl RecommendedFillers for TempoNetwork {
     }
 }
 
-impl IntoWallet<TempoNetwork> for PrivateKeySigner {
-    type NetworkWallet = EthereumWallet;
+impl NetworkWallet<TempoNetwork> for EthereumWallet {
+    fn default_signer_address(&self) -> Address {
+        NetworkWallet::<alloy_network::Ethereum>::default_signer_address(self)
+    }
 
-    fn into_wallet(self) -> Self::NetworkWallet {
-        self.into()
+    fn has_signer_for(&self, address: &Address) -> bool {
+        NetworkWallet::<alloy_network::Ethereum>::has_signer_for(self, address)
+    }
+
+    fn signer_addresses(&self) -> impl Iterator<Item = Address> {
+        NetworkWallet::<alloy_network::Ethereum>::signer_addresses(self)
+    }
+
+    async fn sign_transaction_from(
+        &self,
+        sender: Address,
+        tx: TempoTypedTransaction,
+    ) -> alloy_signer::Result<TempoTxEnvelope> {
+        let mut signable = tx;
+        let signer = self.signer_by_address(sender).ok_or_else(|| {
+            alloy_signer::Error::other(format!("Missing signing credential for {sender}"))
+        })?;
+        let sig = signer
+            .sign_transaction(signable.as_dyn_signable_mut())
+            .await?;
+        Ok(signable.into_envelope(sig))
     }
 }
 

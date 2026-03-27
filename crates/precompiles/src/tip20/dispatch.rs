@@ -45,7 +45,7 @@ impl Precompile for TIP20Token {
         // Note that if the initialization check fails, this is treated as uninitialized
         if !self.is_initialized().unwrap_or(false) {
             return TempoPrecompileError::TIP20(TIP20Error::uninitialized())
-                .into_precompile_result(self.storage.gas_used());
+                .into_precompile_result(self.storage.gas_limit(), self.storage.gas_used());
         }
 
         dispatch_call(calldata, TIP20Call::decode, |call| match call {
@@ -172,13 +172,21 @@ impl Precompile for TIP20Token {
 
             TIP20Call::TIP20(ITIP20Calls::permit(call)) => {
                 if !self.storage.spec().is_t2() {
-                    return unknown_selector(ITIP20::permitCall::SELECTOR, self.storage.gas_used());
+                    return unknown_selector(
+                        ITIP20::permitCall::SELECTOR,
+                        self.storage.gas_limit(),
+                        self.storage.gas_used(),
+                    );
                 }
                 mutate_void(call, msg_sender, |_s, c| self.permit(c))
             }
             TIP20Call::TIP20(ITIP20Calls::nonces(call)) => {
                 if !self.storage.spec().is_t2() {
-                    return unknown_selector(ITIP20::noncesCall::SELECTOR, self.storage.gas_used());
+                    return unknown_selector(
+                        ITIP20::noncesCall::SELECTOR,
+                        self.storage.gas_limit(),
+                        self.storage.gas_used(),
+                    );
                 }
                 view(call, |c| self.nonces(c))
             }
@@ -186,6 +194,7 @@ impl Precompile for TIP20Token {
                 if !self.storage.spec().is_t2() {
                     return unknown_selector(
                         ITIP20::DOMAIN_SEPARATORCall::SELECTOR,
+                        self.storage.gas_limit(),
                         self.storage.gas_used(),
                     );
                 }

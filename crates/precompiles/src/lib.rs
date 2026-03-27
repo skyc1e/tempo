@@ -90,8 +90,8 @@ pub trait Precompile {
     /// 4-byte function selector from `calldata` and route to the matching method using
     /// `dispatch_call` combined with the `view`, `mutate`, or `mutate_void` helpers.
     ///
-   /// Business-logic errors are returned as reverted [`PrecompileOutputExt`]s with ABI-encoded
-   /// error data, while fatal failures (e.g. out-of-gas) are returned as [`PrecompileErrorExt`].
+    /// Business-logic errors are returned as reverted [`PrecompileOutputExt`]s with ABI-encoded
+    /// error data, while fatal failures (e.g. out-of-gas) are returned as [`PrecompileErrorExt`].
     fn call(&mut self, calldata: &[u8], msg_sender: Address) -> PrecompileResultExt;
 }
 
@@ -155,7 +155,7 @@ macro_rules! tempo_precompile {
         DynPrecompile::new_stateful(PrecompileId::Custom($id.into()), move |$input| {
             if !$input.is_direct_call() {
                 return Ok(PrecompileOutputExt {
-                    gas: GasTracker::new(0, 0, 0),
+                    gas: GasTracker::new($input.gas, $input.gas, 0),
                     bytes: DelegateCallNotAllowed {}.abi_encode().into(),
                     reverted: true,
                 });
@@ -242,13 +242,13 @@ impl ValidatorConfigV2 {
 /// Dispatches a parameterless view call, encoding the return via `T`.
 #[inline]
 fn metadata<T: SolCall>(f: impl FnOnce() -> Result<T::Return>) -> PrecompileResultExt {
-    f().into_precompile_result(0, |ret| T::abi_encode_returns(&ret).into())
+    f().into_precompile_result(0, 0, |ret| T::abi_encode_returns(&ret).into())
 }
 
 /// Dispatches a read-only call with decoded arguments, encoding the return via `T`.
 #[inline]
 fn view<T: SolCall>(call: T, f: impl FnOnce(T) -> Result<T::Return>) -> PrecompileResultExt {
-    f(call).into_precompile_result(0, |ret| T::abi_encode_returns(&ret).into())
+    f(call).into_precompile_result(0, 0, |ret| T::abi_encode_returns(&ret).into())
 }
 
 /// Dispatches a state-mutating call that returns ABI-encoded data.
@@ -267,7 +267,7 @@ fn mutate<T: SolCall>(
             reverted: true,
         });
     }
-    f(sender, call).into_precompile_result(0, |ret| T::abi_encode_returns(&ret).into())
+    f(sender, call).into_precompile_result(0, 0, |ret| T::abi_encode_returns(&ret).into())
 }
 
 /// Dispatches a state-mutating call that returns no data (e.g. `approve`, `transfer`).
@@ -286,7 +286,7 @@ fn mutate_void<T: SolCall>(
             reverted: true,
         });
     }
-    f(sender, call).into_precompile_result(0, |()| Bytes::new())
+    f(sender, call).into_precompile_result(0, 0, |()| Bytes::new())
 }
 
 /// Fills gas accounting fields on a [`PrecompileOutputExt`] from the storage context.
@@ -308,8 +308,9 @@ fn fill_precompile_output(
 
 /// Returns an ABI-encoded `UnknownFunctionSelector` revert for the given 4-byte selector.
 #[inline]
-pub fn unknown_selector(selector: [u8; 4], gas: u64) -> PrecompileResultExt {
-    error::TempoPrecompileError::UnknownFunctionSelector(selector).into_precompile_result(gas)
+pub fn unknown_selector(selector: [u8; 4], gas_limit: u64, gas_used: u64) -> PrecompileResultExt {
+    error::TempoPrecompileError::UnknownFunctionSelector(selector)
+        .into_precompile_result(gas_limit, gas_used)
 }
 
 /// Decodes calldata via `decode`, then dispatches to `f`.
@@ -347,7 +348,7 @@ fn dispatch_call<T>(
     match result {
         Ok(call) => f(call).map(|res| fill_precompile_output(res, &storage)),
         Err(alloy::sol_types::Error::UnknownSelector { selector, .. }) => {
-            unknown_selector(*selector, storage.gas_used())
+            unknown_selector(*selector, storage.gas_limit(), storage.gas_used())
                 .map(|res| fill_precompile_output(res, &storage))
         }
         Err(_) => Ok(fill_precompile_output(

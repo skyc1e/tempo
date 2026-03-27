@@ -163,8 +163,11 @@ reth-rpc-eth-types = { git = "https://github.com/paradigmxyz/reth", rev = "0b611
 reth-rpc-server-types = { git = "https://github.com/paradigmxyz/reth", rev = "0b61123e82" }
 reth-storage-api = { git = "https://github.com/paradigmxyz/reth", rev = "0b61123e82" }
 reth-tracing = { git = "https://github.com/paradigmxyz/reth", rev = "0b61123e82" }
+reth-etl = { git = "https://github.com/paradigmxyz/reth", rev = "0b61123e82" }
 reth-transaction-pool = { git = "https://github.com/paradigmxyz/reth", rev = "0b61123e82" }
+reth-trie = { git = "https://github.com/paradigmxyz/reth", rev = "0b61123e82" }
 reth-trie-common = { git = "https://github.com/paradigmxyz/reth", rev = "0b61123e82" }
+reth-trie-db = { git = "https://github.com/paradigmxyz/reth", rev = "0b61123e82" }
 
 reth-revm = { git = "https://github.com/paradigmxyz/reth", rev = "0b61123e82", features = [
   "std",

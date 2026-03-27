@@ -58,6 +58,7 @@ impl Precompile for ValidatorConfig {
                     if !self.storage.spec().is_t1() {
                         return unknown_selector(
                             changeValidatorStatusByIndexCall::SELECTOR,
+                            self.storage.gas_limit(),
                             self.storage.gas_used(),
                         );
                     }

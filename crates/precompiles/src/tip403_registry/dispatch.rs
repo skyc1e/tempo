@@ -39,6 +39,7 @@ impl Precompile for TIP403Registry {
                     if !self.storage.spec().is_t2() {
                         return unknown_selector(
                             isAuthorizedSenderCall::SELECTOR,
+                            self.storage.gas_limit(),
                             self.storage.gas_used(),
                         );
                     }
@@ -50,6 +51,7 @@ impl Precompile for TIP403Registry {
                     if !self.storage.spec().is_t2() {
                         return unknown_selector(
                             isAuthorizedRecipientCall::SELECTOR,
+                            self.storage.gas_limit(),
                             self.storage.gas_used(),
                         );
                     }
@@ -61,6 +63,7 @@ impl Precompile for TIP403Registry {
                     if !self.storage.spec().is_t2() {
                         return unknown_selector(
                             isAuthorizedMintRecipientCall::SELECTOR,
+                            self.storage.gas_limit(),
                             self.storage.gas_used(),
                         );
                     }
@@ -72,6 +75,7 @@ impl Precompile for TIP403Registry {
                     if !self.storage.spec().is_t2() {
                         return unknown_selector(
                             compoundPolicyDataCall::SELECTOR,
+                            self.storage.gas_limit(),
                             self.storage.gas_used(),
                         );
                     }
@@ -99,6 +103,7 @@ impl Precompile for TIP403Registry {
                     if !self.storage.spec().is_t2() {
                         return unknown_selector(
                             createCompoundPolicyCall::SELECTOR,
+                            self.storage.gas_limit(),
                             self.storage.gas_used(),
                         );
                     }
