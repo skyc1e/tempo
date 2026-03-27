@@ -90,8 +90,8 @@ pub trait Precompile {
     /// 4-byte function selector from `calldata` and route to the matching method using
     /// `dispatch_call` combined with the `view`, `mutate`, or `mutate_void` helpers.
     ///
-    /// Business-logic errors are returned as reverted [`PrecompileOutput`]s with ABI-encoded
-    /// error data, while fatal failures (e.g. out-of-gas) are returned as [`PrecompileError`].
+   /// Business-logic errors are returned as reverted [`PrecompileOutputExt`]s with ABI-encoded
+   /// error data, while fatal failures (e.g. out-of-gas) are returned as [`PrecompileErrorExt`].
     fn call(&mut self, calldata: &[u8], msg_sender: Address) -> PrecompileResultExt;
 }
 
