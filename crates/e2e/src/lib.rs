@@ -283,15 +283,14 @@ pub async fn setup_validators(
         fee_recipient,
     );
 
-    let mut builder = ExecutionRuntime::builder()
+    let execution_runtime = ExecutionRuntime::builder()
         .with_epoch_length(epoch_length)
         .with_initial_dkg_outcome(onchain_dkg_outcome)
         .with_t2_time(t2_time)
-        .with_validators(validators.clone());
-    if let Some(t3_time) = t3_time {
-        builder = builder.with_t3_time(t3_time);
-    }
-    let execution_runtime = builder.launch().unwrap();
+        .with_t3_time(t3_time)
+        .with_validators(validators.clone())
+        .launch()
+        .unwrap();
 
     let execution_configs = ExecutionNodeConfig::generator()
         .with_count(how_many_signers + how_many_verifiers)

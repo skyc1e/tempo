@@ -13,7 +13,7 @@ use reth_ethereum::provider::BlockReader as _;
 use crate::{CONSENSUS_NODE_PREFIX, Setup, setup_validators};
 
 #[test_traced]
-fn blocks_have_consensus_context_with_t3_at_genesis() {
+fn blocks_have_consensus_context() {
     let _ = tempo_eyre::install();
 
     let setup = Setup::new()

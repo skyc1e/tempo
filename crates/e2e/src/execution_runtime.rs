@@ -120,11 +120,8 @@ impl Builder {
         }
     }
 
-    pub fn with_t3_time(self, t3_time: u64) -> Self {
-        Self {
-            t3_time: Some(t3_time),
-            ..self
-        }
+    pub fn with_t3_time(self, t3_time: Option<u64>) -> Self {
+        Self { t3_time, ..self }
     }
 
     pub fn launch(self) -> eyre::Result<ExecutionRuntime> {
