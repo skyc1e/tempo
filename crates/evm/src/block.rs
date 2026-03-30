@@ -102,6 +102,10 @@ impl<H> TxResult for TempoTxResult<H> {
     fn result(&self) -> &ResultAndState<Self::HaltReason> {
         self.inner.result()
     }
+
+    fn into_result(self) -> ResultAndState<Self::HaltReason> {
+        self.inner.into_result()
+    }
 }
 
 /// Block executor for Tempo.
@@ -500,7 +504,7 @@ where
     fn finish(
         self,
     ) -> Result<(Self::Evm, BlockExecutionResult<Self::Receipt>), BlockExecutionError> {
-        let tx_gas_used = self.inner.tx_gas_used;
+        let tx_gas_used = self.inner.cumulative_tx_gas_used;
         let (evm, mut result) = self.inner.finish()?;
         // The upstream `EthBlockExecutor::finish()` sets `gas_used` to
         // `max_block_gas_used()` (the pre-refund `block_regular_gas_used`),
