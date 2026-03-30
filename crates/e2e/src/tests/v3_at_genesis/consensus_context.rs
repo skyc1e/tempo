@@ -54,6 +54,14 @@ fn blocks_have_consensus_context() {
             context.sleep(Duration::from_secs(1)).await;
         }
 
+        // Genesis block should have the default consensus context when T3 is active at genesis.
+        let genesis = provider.block_by_number(0).ok().flatten().unwrap();
+        assert_eq!(
+            genesis.header.consensus_context,
+            Some(tempo_primitives::TempoConsensusContext::default()),
+            "genesis block must have the default consensus context"
+        );
+
         for height in 1..=5 {
             let block = provider.block_by_number(height).ok().flatten().unwrap();
             let ctx = block.header.consensus_context.unwrap();
