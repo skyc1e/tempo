@@ -1187,7 +1187,7 @@ mod tests {
         // refund, so tx_gas_used = 40_000 while block_regular_gas_used = 50_000.
         let tx_gas = 40_000u64;
         let regular_gas = 50_000u64;
-        executor.inner.tx_gas_used = tx_gas;
+        executor.inner.cumulative_tx_gas_used = tx_gas;
         executor.inner.block_regular_gas_used = regular_gas;
 
         // Also add a matching receipt so the output is self-consistent.
