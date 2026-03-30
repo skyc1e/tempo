@@ -188,15 +188,14 @@ fn adjusted_initial_gas(
 ) -> InitialAndFloorGas {
     if spec.is_t1() && init_and_floor_gas.initial_total_gas > 0 {
         let state_gas = init_and_floor_gas.initial_state_gas + evm_initial_state_gas;
-        // evm_initial_gas = init_and_floor_gas.initial_total_gas (possibly + key_auth
-        // delta). It includes any state gas that revm's initial_tx_gas() folded into
-        // total, but does NOT include Tempo-specific state gas added afterwards.
+        // evm_initial_gas = init_and_floor_gas.initial_total_gas (possibly + key_auth delta).
+        // In the new revm, initial_total_gas already includes initial_state_gas, so
+        // evm_initial_gas already has init_and_floor_gas.initial_state_gas baked in.
         //
-        // We fold Tempo's state gas into initial_total_gas so that revm's subtraction
-        // (initial_total_gas - initial_state_gas) in execution/first_frame_input
-        // yields the correct execution-only intrinsic gas.
+        // We only add evm_initial_state_gas (Tempo-specific state gas from
+        // validate_against_state_and_deduct_caller, e.g. 2D nonce account creation).
         InitialAndFloorGas::new_with_state_gas(
-            evm_initial_gas + evm_initial_state_gas + init_and_floor_gas.initial_state_gas,
+            evm_initial_gas + evm_initial_state_gas,
             state_gas,
             init_and_floor_gas.floor_gas,
         )
@@ -329,9 +328,10 @@ where
         // This matches revm's Handler::execution() which computes:
         //   regular_initial_gas = initial_total_gas - initial_state_gas
         //   gas_limit = tx.gas_limit - regular_initial_gas
-        let regular_initial_gas =
-            init_and_floor_gas.initial_total_gas - init_and_floor_gas.initial_state_gas;
-        let gas_limit = evm.ctx().tx().gas_limit() - regular_initial_gas;
+        let regular_initial_gas = init_and_floor_gas
+            .initial_total_gas
+            .saturating_sub(init_and_floor_gas.initial_state_gas);
+        let gas_limit = evm.ctx().tx().gas_limit().saturating_sub(regular_initial_gas);
 
         // Create first frame action
         let first_frame_input = self.first_frame_input(evm, gas_limit, init_and_floor_gas)?;
@@ -392,9 +392,10 @@ where
         // Deduct only the regular (non-state) portion of initial gas, matching
         // revm's convention: regular_initial_gas = initial_total_gas - initial_state_gas.
         // State gas goes to the reservoir and is tracked separately.
-        let regular_initial_gas =
-            init_and_floor_gas.initial_total_gas - init_and_floor_gas.initial_state_gas;
-        let mut remaining_gas = gas_limit - regular_initial_gas;
+        let regular_initial_gas = init_and_floor_gas
+            .initial_total_gas
+            .saturating_sub(init_and_floor_gas.initial_state_gas);
+        let mut remaining_gas = gas_limit.saturating_sub(regular_initial_gas);
         let mut accumulated_gas_refund = 0i64;
         let mut accumulated_state_gas_spent = 0u64;
 
@@ -1448,15 +1449,10 @@ where
                 init_gas.floor_gas = 0u64;
             }
 
-            // Validate gas limit is sufficient for initial gas
-            // State gas is only included in the intrinsic check for T3+, since pre-T3
-            // transactions were never validated against state gas.
-            let total_intrinsic = init_gas.initial_total_gas
-                + if spec.is_t3() {
-                    init_gas.initial_state_gas
-                } else {
-                    0
-                };
+            // Validate gas limit is sufficient for initial gas.
+            // In the new revm, initial_total_gas already includes initial_state_gas,
+            // so no need to add state gas separately.
+            let total_intrinsic = init_gas.initial_total_gas;
             if gas_limit < total_intrinsic {
                 return Err(TempoInvalidTransaction::InsufficientGasForIntrinsicCost {
                     gas_limit,
@@ -3986,20 +3982,19 @@ mod tests {
     /// bridges the two by adding init_and_floor_gas.initial_state_gas to initial_total_gas.
     #[test]
     fn test_state_gas_adjusted_initial_gas_preserves_state_gas() {
-        // init simulates Tempo output: total=100k (exec + revm-folded state), state=57k
+        // init simulates revm output: total=100k (already includes state=57k), state=57k
         let init = InitialAndFloorGas::new_with_state_gas(100_000, 57_000, 21_000);
 
         // T3: no runtime state gas delta
-        // initial_total_gas = evm_initial_gas + init.initial_state_gas = 100k + 57k
+        // evm_initial_gas = 100k (already includes state gas from revm)
         let adjusted = adjusted_initial_gas(TempoHardfork::T3, 100_000, 0, &init);
         assert_eq!(
             adjusted.initial_state_gas, 57_000,
             "adjusted_initial_gas must preserve initial_state_gas for T3"
         );
         assert_eq!(
-            adjusted.initial_total_gas,
-            100_000 + 57_000,
-            "initial_total_gas must fold state gas for revm convention"
+            adjusted.initial_total_gas, 100_000,
+            "initial_total_gas should equal evm_initial_gas (state gas already included)"
         );
 
         // T1: same behavior
@@ -4009,13 +4004,12 @@ mod tests {
             "adjusted_initial_gas must preserve initial_state_gas for T1"
         );
         assert_eq!(
-            adjusted_t1.initial_total_gas,
-            100_000 + 57_000,
-            "initial_total_gas must fold state gas for revm convention"
+            adjusted_t1.initial_total_gas, 100_000,
+            "initial_total_gas should equal evm_initial_gas (state gas already included)"
         );
 
-        // T3: with runtime state gas delta
-        // initial_total_gas = evm_initial_gas + evm_initial_state_gas + init.initial_state_gas
+        // T3: with runtime state gas delta (evm_initial_state_gas from validate_against_state)
+        // evm_initial_gas already includes init.initial_state_gas, we only add evm_initial_state_gas
         let adjusted_with_extra = adjusted_initial_gas(TempoHardfork::T3, 100_000, 245_000, &init);
         assert_eq!(
             adjusted_with_extra.initial_state_gas,
@@ -4024,7 +4018,7 @@ mod tests {
         );
         assert_eq!(
             adjusted_with_extra.initial_total_gas,
-            100_000 + 245_000 + 57_000,
+            100_000 + 245_000,
             "initial_total_gas folds both runtime state gas and init state gas"
         );
     }

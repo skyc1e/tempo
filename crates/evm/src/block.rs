@@ -508,14 +508,15 @@ where
     fn finish(
         self,
     ) -> Result<(Self::Evm, BlockExecutionResult<Self::Receipt>), BlockExecutionError> {
-        let tx_gas_used = self.inner.cumulative_tx_gas_used;
+        // TIP-1016: block header `gas_used` = cumulative_tx_gas_used - block_state_gas_used.
+        // State gas (storage creation, account creation, code deposit) is charged
+        // to users via receipts but exempted from block capacity accounting.
+        let header_gas_used = self
+            .inner
+            .cumulative_tx_gas_used
+            .saturating_sub(self.inner.block_state_gas_used);
         let (evm, mut result) = self.inner.finish()?;
-        // The upstream `EthBlockExecutor::finish()` sets `gas_used` to
-        // `max_block_gas_used()` (the pre-refund `block_regular_gas_used`),
-        // but receipts accumulate the post-refund `tx_gas_used`. Override so
-        // `header.gas_used` matches `cumulative_gas_used` in the last receipt,
-        // which is required by post-execution validation.
-        result.gas_used = tx_gas_used;
+        result.gas_used = header_gas_used;
         Ok((evm, result))
     }
 
@@ -1267,10 +1268,10 @@ mod tests {
         executor.apply_pre_execution_changes().unwrap();
 
         // Manually set state to simulate a committed transaction
-        executor.inner.block_regular_gas_used += 21000;
+        executor.inner.cumulative_tx_gas_used += 21000;
 
         let (_, result) = executor.finish().unwrap();
-        // Block header gas_used should be execution gas
+        // Block header gas_used = cumulative_tx_gas_used - block_state_gas_used
         assert_eq!(result.gas_used, 21000);
     }
 
@@ -1330,15 +1331,12 @@ mod tests {
         assert!(!info.is_empty_code_hash());
     }
 
-    /// Regression test: when a transaction earns a gas refund (e.g. clearing
-    /// storage), `finish()` must return a `gas_used` that matches the last
-    /// receipt's `cumulative_gas_used` (the post-refund / tx_gas_used value).
-    ///
-    /// Without the fix, `finish()` returns `max_block_gas_used()` which is the
-    /// pre-refund `block_regular_gas_used`, causing post-execution validation
-    /// to reject the block with `BlockGasUsed` mismatch.
+    /// TIP-1016: `finish()` returns `cumulative_tx_gas_used - block_state_gas_used`
+    /// for the block header. Receipts track `tx_gas_used` (what the user pays).
+    /// The difference `receipts_total - header_gas_used` is the state gas exempted
+    /// from block capacity.
     #[test]
-    fn test_finish_gas_used_matches_receipt_cumulative_gas_with_refund() {
+    fn test_finish_exempts_state_gas_from_header() {
         let chainspec = test_chainspec();
         let mut db = State::builder().with_bundle_update().build();
         let mut executor = TestExecutorBuilder::default()
@@ -1347,14 +1345,12 @@ mod tests {
 
         executor.apply_pre_execution_changes().unwrap();
 
-        // Simulate a transaction that spent 50_000 gas but received a 10_000
-        // refund, so tx_gas_used = 40_000 while block_regular_gas_used = 50_000.
-        let tx_gas = 40_000u64;
-        let regular_gas = 50_000u64;
+        // Simulate: tx_gas_used=50000, state_gas=10000
+        let tx_gas = 50_000u64;
+        let state_gas = 10_000u64;
         executor.inner.cumulative_tx_gas_used = tx_gas;
-        executor.inner.block_regular_gas_used = regular_gas;
+        executor.inner.block_state_gas_used = state_gas;
 
-        // Also add a matching receipt so the output is self-consistent.
         executor.inner.receipts.push(TempoReceipt {
             tx_type: TempoTxType::Legacy,
             success: true,
@@ -1364,12 +1360,20 @@ mod tests {
 
         let (_evm, result) = executor.finish().expect("finish should succeed");
 
-        let last_cumulative = result.receipts.last().unwrap().cumulative_gas_used;
+        // Block header gas_used = cumulative_tx_gas_used - block_state_gas_used
         assert_eq!(
-            result.gas_used, last_cumulative,
-            "header gas_used ({}) must equal last receipt cumulative_gas_used ({}) \
-             to pass post-execution validation",
-            result.gas_used, last_cumulative
+            result.gas_used,
+            tx_gas - state_gas,
+            "header gas_used ({}) must equal cumulative_tx_gas_used - block_state_gas_used ({})",
+            result.gas_used,
+            tx_gas - state_gas
         );
+
+        // Receipt tracks total gas including state gas
+        let last_cumulative = result.receipts.last().unwrap().cumulative_gas_used;
+        assert_eq!(last_cumulative, tx_gas);
+
+        // Difference is the exempted state gas
+        assert_eq!(last_cumulative - result.gas_used, state_gas);
     }
 }
