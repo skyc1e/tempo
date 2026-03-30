@@ -5698,12 +5698,12 @@ mod tests {
             TransactionValidationOutcome::Valid { transaction, .. } => {
                 let state_gas = transaction.transaction().intrinsic_state_gas();
                 assert_eq!(
-                    state_gas, 245_000,
-                    "state gas should be 245k for nonce=0 T3 tx"
+                    state_gas, 225_000,
+                    "state gas should be 225k for nonce=0 T3 tx (TIP-1016 spec)"
                 );
                 assert_eq!(
                     transaction.transaction().execution_gas_limit(),
-                    1_000_000 - 245_000,
+                    1_000_000 - 225_000,
                     "execution gas limit should be gas_limit - state_gas"
                 );
             }
