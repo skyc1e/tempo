@@ -277,10 +277,7 @@ where
             .execution_node
             .add_ons_handle
             .beacon_engine_handle
-            .fork_choice_updated(
-                self.last_canonicalized.forkchoice,
-                None,
-            )
+            .fork_choice_updated(self.last_canonicalized.forkchoice, None)
             .pace(&self.context, Duration::from_millis(20))
             .await;
 
