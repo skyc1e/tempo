@@ -25,7 +25,7 @@ use reth_evm::{
 };
 use reth_execution_types::BlockExecutionOutput;
 use reth_payload_builder::{EthBuiltPayload, PayloadBuilderError};
-use reth_payload_primitives::{BuiltPayload, BuiltPayloadExecutedBlock, PayloadBuilderAttributes};
+use reth_payload_primitives::{BuiltPayload, BuiltPayloadExecutedBlock};
 use reth_primitives_traits::{Recovered, transaction::error::InvalidTransactionError};
 use reth_revm::{
     State,
@@ -47,9 +47,7 @@ use std::{
 use tempo_chainspec::{TempoChainSpec, hardfork::TempoHardforks};
 use tempo_consensus::TEMPO_SHARED_GAS_DIVISOR;
 use tempo_evm::{TempoEvmConfig, TempoNextBlockEnvAttributes};
-#[cfg(test)]
-use tempo_payload_types::TempoPayloadAttributes;
-use tempo_payload_types::{TempoBuiltPayload, TempoPayloadBuilderAttributes};
+use tempo_payload_types::{TempoBuiltPayload, TempoPayloadAttributes};
 use tempo_primitives::{
     RecoveredSubBlock, SubBlockMetadata, TempoHeader, TempoTxEnvelope,
     subblock::PartialValidatorKey,
@@ -162,7 +160,7 @@ where
     Provider:
         StateProviderFactory + ChainSpecProvider<ChainSpec = TempoChainSpec> + Clone + 'static,
 {
-    type Attributes = TempoPayloadBuilderAttributes;
+    type Attributes = TempoPayloadAttributes;
     type BuiltPayload = TempoBuiltPayload;
 
     fn try_build(
@@ -190,6 +188,8 @@ where
         self.build_payload(
             BuildArguments::new(
                 Default::default(),
+                None,
+                None,
                 config,
                 Default::default(),
                 Default::default(),
@@ -217,7 +217,7 @@ where
     )]
     fn build_payload<Txs>(
         &self,
-        args: BuildArguments<TempoPayloadBuilderAttributes, TempoBuiltPayload>,
+        args: BuildArguments<TempoPayloadAttributes, TempoBuiltPayload>,
         best_txs: impl FnOnce(BestTransactionsAttributes) -> Txs,
         empty: bool,
     ) -> Result<BuildOutcome<TempoBuiltPayload>, PayloadBuilderError>
@@ -229,10 +229,12 @@ where
             config,
             cancel,
             best_payload,
+            ..
         } = args;
         let PayloadConfig {
             parent_header,
             attributes,
+            ..
         } = config;
 
         let start = Instant::now();
@@ -618,7 +620,7 @@ where
             block,
             hashed_state,
             trie_updates,
-        } = builder.finish(instrumented_provider)?;
+        } = builder.finish(instrumented_provider, None)?;
         drop(_finish_span);
         let builder_finish_elapsed = builder_finish_start.elapsed();
         self.metrics
@@ -696,8 +698,7 @@ where
             "Built payload"
         );
 
-        let eth_payload =
-            EthBuiltPayload::new(attributes.payload_id(), sealed_block, total_fees, requests);
+        let eth_payload = EthBuiltPayload::new(sealed_block, total_fees, requests);
 
         let execution_output = BlockExecutionOutput {
             result: execution_result,
@@ -747,7 +748,6 @@ mod tests {
     use super::*;
     use alloy_consensus::BlockBody;
     use alloy_primitives::{Address, B256, Bytes, Signature};
-    use reth_payload_builder::PayloadId;
     use reth_primitives_traits::SealedBlock;
     use tempo_primitives::{
         AASigned, Block, SignedSubBlock, SubBlock, SubBlockVersion, TempoSignature,
@@ -825,7 +825,7 @@ mod tests {
             },
         };
         let sealed = Arc::new(SealedBlock::seal_slow(block));
-        let eth = EthBuiltPayload::new(PayloadId::new([0; 8]), sealed, U256::ZERO, None);
+        let eth = EthBuiltPayload::new(sealed, U256::ZERO, None);
         TempoBuiltPayload::new(eth, None)
     }
 

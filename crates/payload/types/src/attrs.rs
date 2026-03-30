@@ -1,15 +1,10 @@
-use alloy_eips::eip4895::Withdrawals;
 use alloy_primitives::{Address, B256, Bytes};
 use alloy_rpc_types_engine::PayloadId;
 use alloy_rpc_types_eth::Withdrawal;
 use reth_ethereum_engine_primitives::EthPayloadAttributes;
 use reth_node_api::PayloadAttributes;
-use reth_payload_primitives::PayloadBuilderAttributes;
 use serde::{Deserialize, Serialize};
-use std::{
-    convert::Infallible,
-    sync::{Arc, atomic, atomic::Ordering},
-};
+use std::sync::{Arc, atomic, atomic::Ordering};
 use tempo_primitives::RecoveredSubBlock;
 
 /// A handle for a payload interrupt flag.
@@ -142,6 +137,10 @@ impl From<EthPayloadAttributes> for TempoPayloadAttributes {
 }
 
 impl PayloadAttributes for TempoPayloadAttributes {
+    fn payload_id(&self, parent_hash: &B256) -> PayloadId {
+        payload_id_from_block_hash(parent_hash)
+    }
+
     fn timestamp(&self) -> u64 {
         self.inner.timestamp()
     }
@@ -152,106 +151,6 @@ impl PayloadAttributes for TempoPayloadAttributes {
 
     fn withdrawals(&self) -> Option<&Vec<Withdrawal>> {
         self.inner.withdrawals()
-    }
-}
-
-/// Builder attributes for Tempo payloads.
-///
-/// Wraps [`TempoPayloadAttributes`] with the parent block hash and a derived payload ID,
-/// as required by [`PayloadBuilderAttributes`].
-#[derive(derive_more::Debug, Clone, derive_more::Deref, derive_more::DerefMut)]
-pub struct TempoPayloadBuilderAttributes {
-    /// The payload ID derived from the parent hash.
-    id: PayloadId,
-    /// The parent block hash.
-    parent: B256,
-    /// Withdrawals converted to [`Withdrawals`] for the trait.
-    withdrawals: Withdrawals,
-    /// The inner Tempo payload attributes.
-    #[deref]
-    #[deref_mut]
-    inner: TempoPayloadAttributes,
-}
-
-impl PayloadBuilderAttributes for TempoPayloadBuilderAttributes {
-    type RpcPayloadAttributes = TempoPayloadAttributes;
-    type Error = Infallible;
-
-    fn try_new(
-        parent: B256,
-        attributes: TempoPayloadAttributes,
-        _version: u8,
-    ) -> Result<Self, Infallible> {
-        // XXX: derives the payload ID from the parent so that
-        // overlong payload builds will eventually succeed on the
-        // next iteration: if all other nodes take equally as long,
-        // the consensus engine will kill the proposal task. Then eventually
-        // consensus will circle back to an earlier node, which then
-        // has the chance of picking up the old payload.
-        let id = payload_id_from_block_hash(&parent);
-        let withdrawals = attributes.withdrawals().cloned().unwrap_or_default().into();
-        Ok(Self {
-            id,
-            parent,
-            withdrawals,
-            inner: attributes,
-        })
-    }
-
-    fn payload_id(&self) -> PayloadId {
-        self.id
-    }
-
-    fn parent(&self) -> B256 {
-        self.parent
-    }
-
-    fn timestamp(&self) -> u64 {
-        PayloadAttributes::timestamp(&self.inner)
-    }
-
-    fn parent_beacon_block_root(&self) -> Option<B256> {
-        self.inner.parent_beacon_block_root()
-    }
-
-    fn suggested_fee_recipient(&self) -> Address {
-        self.inner.suggested_fee_recipient
-    }
-
-    fn prev_randao(&self) -> B256 {
-        self.inner.prev_randao
-    }
-
-    fn withdrawals(&self) -> &Withdrawals {
-        &self.withdrawals
-    }
-}
-
-impl TempoPayloadBuilderAttributes {
-    /// Returns the inner [`TempoPayloadAttributes`].
-    pub fn into_inner(self) -> TempoPayloadAttributes {
-        self.inner
-    }
-}
-
-// Required by reth's e2e-test-utils (`NodeBuilderHelper` trait bound).
-impl From<reth_ethereum_engine_primitives::EthPayloadBuilderAttributes>
-    for TempoPayloadBuilderAttributes
-{
-    fn from(eth: reth_ethereum_engine_primitives::EthPayloadBuilderAttributes) -> Self {
-        Self {
-            id: eth.payload_id(),
-            parent: eth.parent(),
-            withdrawals: eth.withdrawals().clone(),
-            inner: EthPayloadAttributes {
-                timestamp: eth.timestamp(),
-                prev_randao: eth.prev_randao(),
-                suggested_fee_recipient: eth.suggested_fee_recipient(),
-                withdrawals: Some(eth.withdrawals().to_vec()),
-                parent_beacon_block_root: eth.parent_beacon_block_root(),
-            }
-            .into(),
-        }
     }
 }
 

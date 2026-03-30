@@ -22,7 +22,6 @@ use futures::{
     },
     select_biased,
 };
-use reth_payload_primitives::EngineApiMessageVersion;
 use reth_provider::{BlockHashReader, BlockNumReader as _};
 use tempo_node::{TempoExecutionData, TempoFullNode};
 use tempo_payload_types::TempoPayloadAttributes;
@@ -278,11 +277,7 @@ where
             .execution_node
             .add_ons_handle
             .beacon_engine_handle
-            .fork_choice_updated(
-                self.last_canonicalized.forkchoice,
-                None,
-                EngineApiMessageVersion::default(),
-            )
+            .fork_choice_updated(self.last_canonicalized.forkchoice, None)
             .pace(&self.context, Duration::from_millis(20))
             .await;
 
@@ -407,7 +402,6 @@ where
             .fork_choice_updated(
                 new_canonicalized.forkchoice,
                 maybe_build.attributes().cloned(),
-                EngineApiMessageVersion::default(),
             )
             .pace(&self.context, Duration::from_millis(20))
             .await

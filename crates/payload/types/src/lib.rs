@@ -6,7 +6,7 @@
 mod attrs;
 
 use alloy_primitives::B256;
-pub use attrs::{InterruptHandle, TempoPayloadAttributes, TempoPayloadBuilderAttributes};
+pub use attrs::{InterruptHandle, TempoPayloadAttributes};
 use std::sync::Arc;
 
 use alloy_eips::eip7685::Requests;
@@ -124,7 +124,6 @@ impl PayloadTypes for TempoPayloadTypes {
     type ExecutionData = TempoExecutionData;
     type BuiltPayload = TempoBuiltPayload;
     type PayloadAttributes = TempoPayloadAttributes;
-    type PayloadBuilderAttributes = TempoPayloadBuilderAttributes;
 
     fn block_to_payload(block: SealedBlock<Block>) -> Self::ExecutionData {
         TempoExecutionData {
