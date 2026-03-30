@@ -822,7 +822,7 @@ mod tests {
             },
         };
         let sealed = Arc::new(SealedBlock::seal_slow(block));
-        let eth = EthBuiltPayload::new(PayloadId::new([0; 8]), sealed, U256::ZERO, None);
+        let eth = EthBuiltPayload::new(sealed, U256::ZERO, None);
         TempoBuiltPayload::new(eth, None)
     }
 
