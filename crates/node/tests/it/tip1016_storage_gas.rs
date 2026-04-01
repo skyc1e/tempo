@@ -1458,7 +1458,6 @@ async fn test_tip1016_sstore_refund_zero_nonzero_zero() -> eyre::Result<()> {
 
     let call_blk = call_payload.block().header().inner.number;
     let block_gas_used = call_payload.block().header().inner.gas_used;
-    let receipts_total_gas = total_receipt_gas_for_block(&provider, call_blk).await?;
 
     // Verify the tx succeeded
     let block_id = BlockId::Number(BlockNumberOrTag::Number(call_blk));
@@ -1476,16 +1475,12 @@ async fn test_tip1016_sstore_refund_zero_nonzero_zero() -> eyre::Result<()> {
     );
 
     // The refund mechanism reduces the total cost significantly.
-    // SSTORE 0->1: 20k regular + 230k state = 250k total.
-    // SSTORE 1->0: refunds 247,800 (230k state + 17.8k regular).
-    //
-    // The key property: the tx succeeds and the receipt gas is much less than
-    // two full SSTOREs (2 x 250k = 500k). The refund should bring the net cost
-    // close to just the warm access cost.
-    assert!(
-        receipts_total_gas < 500_000,
-        "zero->nonzero->zero should benefit from refund, receipt gas should be well \
-         below 500k (two full SSTOREs), got {receipts_total_gas} \
+    // SSTORE 0->1: 22,100 regular (2,100 cold + 20,000 set) + 230,000 state
+    // SSTORE 1->0: 100 regular (warm access), refund 17,800 regular + 230,000 state
+    // Net: 21,000 intrinsic + 22,100 + 100 - 17,800 regular + 230,000 - 230,000 state + opcodes
+    assert_eq!(
+        user_receipt.gas_used, 218_570,
+        "exact receipt gas for zero->nonzero->zero with refund \
          (block_gas_used={block_gas_used})"
     );
 
