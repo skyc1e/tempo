@@ -1457,7 +1457,6 @@ async fn test_tip1016_sstore_refund_zero_nonzero_zero() -> eyre::Result<()> {
     let call_payload = setup.node.advance_block().await?;
 
     let call_blk = call_payload.block().header().inner.number;
-    let block_gas_used = call_payload.block().header().inner.gas_used;
 
     // Verify the tx succeeded
     let block_id = BlockId::Number(BlockNumberOrTag::Number(call_blk));
@@ -1465,23 +1464,17 @@ async fn test_tip1016_sstore_refund_zero_nonzero_zero() -> eyre::Result<()> {
         .get_block_receipts(block_id)
         .await?
         .expect("receipts should be available");
-    let user_receipt = receipts
-        .iter()
-        .find(|r| r.gas_used > 21_000)
-        .expect("should have user tx receipt");
-    assert!(
-        user_receipt.status(),
-        "zero->nonzero->zero tx should succeed"
-    );
-
-    // The refund mechanism reduces the total cost significantly.
     // SSTORE 0->1: 22,100 regular (2,100 cold + 20,000 set) + 230,000 state
     // SSTORE 1->0: 100 regular (warm access), refund 17,800 regular + 230,000 state
     // Net: 21,000 intrinsic + 22,100 + 100 - 17,800 regular + 230,000 - 230,000 state + opcodes
-    assert_eq!(
-        user_receipt.gas_used, 218_570,
-        "exact receipt gas for zero->nonzero->zero with refund \
-         (block_gas_used={block_gas_used})"
+    let expected_gas = 218_570u64;
+    let user_receipt = receipts
+        .iter()
+        .find(|r| r.gas_used == expected_gas)
+        .expect("should have user tx receipt with exact gas 218,570");
+    assert!(
+        user_receipt.status(),
+        "zero->nonzero->zero tx should succeed"
     );
 
     Ok(())
